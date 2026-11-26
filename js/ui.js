@@ -1,5 +1,5 @@
 // ui.js — Small shared UI helpers: building elements, toasts (with Undo), dialogs,
-// file download and date formatting. Used by every screen.
+// number steppers, selectable chips, file download and date formatting. Used by every screen.
 
 // Build a DOM element. Text is always inserted safely (never as HTML).
 // el('button', { class: 'btn', onclick: fn }, 'Save')
@@ -55,6 +55,80 @@ export function choiceDialog({ title, body, choices }) {
 
 export function messageDialog(title, message) {
   return choiceDialog({ title, body: message, choices: [{ label: 'OK', value: true, style: 'primary' }] });
+}
+
+// A big − value + control for numbers. Returns { node, value, set(v) }.
+// format: how to show the number (e.g. v => v + ' kg'). onChange fires on taps only.
+export function stepper({ value, step = 1, min = -Infinity, max = Infinity, format = (v) => String(v), onChange, label = 'value', small = false }) {
+  let current = value;
+  const display = el('span', { class: 'stepper-value' });
+  const minus = el('button', { type: 'button', class: 'btn btn-step', 'aria-label': `Less ${label}`, onclick: () => set(current - step, true) }, '−');
+  const plus = el('button', { type: 'button', class: 'btn btn-step', 'aria-label': `More ${label}`, onclick: () => set(current + step, true) }, '+');
+
+  function set(next, fromTap) {
+    next = Math.round(next / step) * step;
+    next = Number(Math.min(max, Math.max(min, next)).toFixed(2));
+    const changed = next !== current;
+    current = next;
+    display.textContent = format(current);
+    minus.disabled = current <= min;
+    plus.disabled = current >= max;
+    if (fromTap && changed) onChange?.(current);
+  }
+  set(current, false);
+
+  const node = el('div', { class: small ? 'stepper stepper-small' : 'stepper' }, minus, display, plus);
+  return { node, get value() { return current; }, set: (v) => set(v, false) };
+}
+
+// A row of tappable chips where one option is selected (or none, if allowNone).
+// options: [{ value, label }]. Returns { node, value, set(v) }.
+export function chips({ options, value = null, onChange, allowNone = false, scroll = false, label }) {
+  let current = value;
+  const buttons = options.map((o) => el('button', {
+    type: 'button',
+    class: 'chip',
+    'data-value': o.value ?? '',
+    onclick: () => {
+      const next = allowNone && current === o.value ? null : o.value;
+      if (next === current) return;
+      update(next);
+      onChange?.(current);
+    },
+  }, o.label));
+
+  function update(v) {
+    current = v;
+    buttons.forEach((b, i) => {
+      const on = options[i].value === current;
+      b.classList.toggle('chip-on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  update(current);
+
+  const node = el('div', { class: scroll ? 'chips chips-scroll' : 'chips', role: 'group', 'aria-label': label }, buttons);
+  return { node, get value() { return current; }, set: update };
+}
+
+// A labelled form field.
+export function field(labelText, control, hint) {
+  return el('div', { class: 'field' },
+    el('div', { class: 'field-label' }, labelText),
+    control,
+    hint ? el('div', { class: 'muted small' }, hint) : null);
+}
+
+// Header for sub-screens: a back arrow and a title.
+export function subHeader(title, onBack) {
+  return el('header', { class: 'screen-header sub-header' },
+    el('button', { type: 'button', class: 'btn-back', 'aria-label': 'Back', onclick: onBack }, '←'),
+    el('h1', {}, title));
+}
+
+// Format kg values: 2.5 → "2.5", 5 → "5".
+export function kg(v) {
+  return Number.isInteger(v) ? String(v) : v.toFixed(1);
 }
 
 // Save a JS object as a .json file in the phone's Downloads.

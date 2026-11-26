@@ -1,45 +1,65 @@
 // app.js — Startup and routing. Opens the database (running any migrations), asks Chrome
-// to keep the data permanently, registers the service worker, and switches between the
-// four main screens using the address hash (#/workout, #/history, #/progress, #/settings).
+// to keep the data permanently, registers the service worker, and draws the screen that
+// matches the address hash, e.g. #/workout, #/exercises, #/exercises/<id>, #/templates/new.
 
 import { initDB } from './db.js';
 import { el } from './ui.js';
+import { setNavHandler, replace } from './nav.js';
 import * as workout from './screens/workout.js';
-import * as history from './screens/history.js';
+import * as historyScreen from './screens/history.js';
 import * as progress from './screens/progress.js';
 import * as settings from './screens/settings.js';
+import * as exercises from './screens/exercises.js';
+import * as exerciseEdit from './screens/exercise-edit.js';
+import * as templates from './screens/templates.js';
+import * as templateEdit from './screens/template-edit.js';
 
-const routes = { workout, history, progress, settings };
 const DEFAULT_ROUTE = 'workout';
+
+// route name → { list screen, detail screen (when an id follows), which tab to highlight }
+const routes = {
+  workout: { screen: workout, tab: 'workout' },
+  history: { screen: historyScreen, tab: 'history' },
+  progress: { screen: progress, tab: 'progress' },
+  settings: { screen: settings, tab: 'settings' },
+  exercises: { screen: exercises, detail: exerciseEdit, tab: 'workout' },
+  templates: { screen: templates, detail: templateEdit, tab: 'workout' },
+};
 
 const screenEl = document.getElementById('screen');
 let cleanup = null;
 let renderToken = 0;
 
-function currentRoute() {
-  const name = location.hash.replace(/^#\/?/, '').split('/')[0];
-  return routes[name] ? name : DEFAULT_ROUTE;
+function parseHash() {
+  const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  const name = routes[parts[0]] ? parts[0] : DEFAULT_ROUTE;
+  return { name, params: routes[parts[0]] ? parts.slice(1) : [] };
 }
 
 async function showScreen() {
-  const name = currentRoute();
+  const { name, params } = parseHash();
+  const route = routes[name];
+  const screen = params.length && route.detail ? route.detail : route.screen;
   const token = ++renderToken;
 
   document.querySelectorAll('.tabbar a').forEach((a) => {
-    a.classList.toggle('active', a.dataset.tab === name);
-    if (a.dataset.tab === name) a.setAttribute('aria-current', 'page');
+    const active = a.dataset.tab === route.tab;
+    a.classList.toggle('active', active);
+    if (active) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
 
   if (typeof cleanup === 'function') cleanup();
   cleanup = null;
+  // Close any open dialog/sheet left over from the previous screen (e.g. after Back).
+  document.getElementById('modal-root').replaceChildren();
 
   const container = el('div', { class: 'screen-inner' });
   screenEl.replaceChildren(container);
   window.scrollTo(0, 0);
 
   try {
-    const result = await routes[name].render(container);
+    const result = await screen.render(container, params);
     if (token !== renderToken) { if (typeof result === 'function') result(); return; }
     cleanup = result;
   } catch (err) {
@@ -50,14 +70,11 @@ async function showScreen() {
   }
 }
 
-// Tab taps replace the current history entry, so the phone's Back button doesn't
-// step through every tab you visited.
+// Tabs switch screens without adding Back steps.
 document.querySelectorAll('.tabbar a').forEach((a) => {
   a.addEventListener('click', (e) => {
     e.preventDefault();
-    const target = '#/' + a.dataset.tab;
-    if (location.hash === target) showScreen();
-    else location.replace(target);
+    replace('#/' + a.dataset.tab);
   });
 });
 
@@ -89,7 +106,8 @@ async function start() {
     return;
   }
   requestPersistentStorage();
-  window.addEventListener('hashchange', showScreen);
+  if (!window.history.state) window.history.replaceState({ depth: 0 }, '', location.hash || '#/workout');
+  setNavHandler(showScreen);
   showScreen();
 }
 

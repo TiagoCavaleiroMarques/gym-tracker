@@ -1,5 +1,5 @@
-// screens/settings.js — The Settings tab: backup (export/import), default rest time,
-// storage protection status, automatic safety copies, and app version.
+// screens/settings.js — The Settings tab: links to Exercises/Templates, backup (export/import),
+// default rest time, storage protection status, automatic safety copies, and app version.
 
 import {
   getSettings, updateSettings, exportData, parseBackup, applyImport, dataSummary,
@@ -10,6 +10,7 @@ import {
   formatDate, formatDateTime, daysAgo, formatSeconds, plural,
 } from '../ui.js';
 import { APP_VERSION } from '../version.js';
+import { go } from '../nav.js';
 
 const BACKUP_NUDGE_DAYS = 14;
 const REST_STEP = 15;
@@ -26,12 +27,23 @@ export async function render(container) {
 
   container.append(
     el('header', { class: 'screen-header' }, el('h1', {}, 'Settings')),
+    librarySection(),
     backupSection(settings, hasData),
     restSection(settings),
     await storageSection(summary),
     snapshotSection(snapshots),
     el('p', { class: 'muted small center' }, `Gym Tracker ${APP_VERSION} · data format v${SCHEMA_VERSION}`)
   );
+}
+
+// ---------- Library ----------
+
+function librarySection() {
+  return el('section', { class: 'card' },
+    el('h2', {}, 'Library'),
+    el('div', { class: 'shortcut-row' },
+      el('button', { class: 'btn btn-plain', onclick: () => go('#/exercises') }, 'Exercises'),
+      el('button', { class: 'btn btn-plain', onclick: () => go('#/templates') }, 'Templates')));
 }
 
 // ---------- Backup ----------

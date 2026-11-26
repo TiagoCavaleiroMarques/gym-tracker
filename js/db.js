@@ -116,6 +116,15 @@ export async function remove(store, key) {
   await txDone(tx);
 }
 
+// Saves several records in one go (all-or-nothing). Used e.g. when reordering templates.
+export async function putMany(store, values) {
+  const db = await openDB();
+  const tx = db.transaction(store, 'readwrite');
+  const os = tx.objectStore(store);
+  for (const v of values) os.put(v);
+  await txDone(tx);
+}
+
 export function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);

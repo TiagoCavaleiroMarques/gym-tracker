@@ -1,7 +1,7 @@
 // sw.js — Service worker: caches every app file so Gym Tracker works fully offline.
 // Cache-first. IMPORTANT: bump CACHE_VERSION on every release so phones get the update.
 
-const CACHE_VERSION = 'gym-v0.1.1';
+const CACHE_VERSION = 'gym-v0.2.0';
 
 const APP_FILES = [
   './',
@@ -12,10 +12,17 @@ const APP_FILES = [
   './js/version.js',
   './js/db.js',
   './js/ui.js',
+  './js/nav.js',
+  './js/constants.js',
+  './js/components/exercise-picker.js',
   './js/screens/workout.js',
   './js/screens/history.js',
   './js/screens/progress.js',
   './js/screens/settings.js',
+  './js/screens/exercises.js',
+  './js/screens/exercise-edit.js',
+  './js/screens/templates.js',
+  './js/screens/template-edit.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
