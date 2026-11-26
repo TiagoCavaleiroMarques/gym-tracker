@@ -328,6 +328,7 @@ export async function render(container) {
     const choice = await choiceDialog({
       title: name,
       choices: [
+        { label: 'Swap for another exercise', value: 'swap', style: 'plain' },
         entry.skipped
           ? { label: 'Unskip exercise', value: 'unskip', style: 'plain' }
           : { label: 'Skip exercise', value: 'skip', style: 'plain' },
@@ -335,7 +336,9 @@ export async function render(container) {
         { label: 'Cancel', value: null, style: 'plain' },
       ],
     });
-    if (choice === 'skip') {
+    if (choice === 'swap') {
+      await swapExercise(entry, name);
+    } else if (choice === 'skip') {
       entry.skipped = true;
       current = null;
       save();
@@ -357,6 +360,54 @@ export async function render(container) {
         onAction: () => { session.entries.splice(Math.min(i, session.entries.length), 0, entry); save(); draw(); },
       });
     }
+  }
+
+  // Swap an exercise for another one, for this workout only (the template isn't changed).
+  // No sets done yet: replaced in place. Some sets done: those stay logged under the
+  // original exercise and the new one is added below it with the remaining sets.
+  async function swapExercise(entry, name) {
+    const oldEx = exercises.get(entry.exerciseId);
+    const [newId] = await pickExercises({
+      alreadyAdded: session.entries.map((e) => e.exerciseId),
+      title: `Swap ${name} for…`,
+      single: true,
+      priorityGroup: oldEx?.muscleGroup || null,
+    });
+    if (!newId) return;
+    for (const e of await getAll('exercises')) exercises.set(e.id, e);
+    const newEx = exercises.get(newId);
+    if (!newEx) return;
+
+    const before = { entries: [...session.entries], sets: entry.sets.slice(), skipped: entry.skipped };
+    const index = session.entries.indexOf(entry);
+    const doneSets = entry.sets.filter((s) => s.completedAt);
+    const remaining = entry.skipped ? entry.sets.length - doneSets.length : entry.sets.filter((s) => !s.completedAt).length;
+    const target = { ...(entry.target || defaultTarget(newEx, settings)), incrementKg: newEx.defaultIncrementKg ?? 2.5 };
+    const replacement = buildEntry(newEx, target, history, Math.max(1, remaining));
+    replacement.swappedFrom = entry.exerciseId;
+    replacement.sets.forEach(rememberPrefill);
+
+    if (doneSets.length) {
+      entry.sets = doneSets;
+      delete entry.skipped;
+      session.entries.splice(index + 1, 0, replacement);
+    } else {
+      session.entries.splice(index, 1, replacement);
+    }
+    current = { entry: replacement, set: replacement.sets[0] };
+    save();
+    draw({ scroll: true });
+    toast(`Swapped to ${newEx.name}`, {
+      actionLabel: 'Undo',
+      onAction: () => {
+        session.entries.splice(0, session.entries.length, ...before.entries);
+        entry.sets = before.sets;
+        if (before.skipped) entry.skipped = true;
+        current = null;
+        save();
+        draw();
+      },
+    });
   }
 
   async function addExercises() {

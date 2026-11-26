@@ -1,6 +1,6 @@
-// components/exercise-picker.js — Full-screen sheet to pick one or more exercises
-// (used by the template editor, and later when adding an exercise mid-workout).
-// You can also create a new exercise right here without leaving the screen.
+// components/exercise-picker.js — Full-screen sheet to pick exercises: several at once
+// (template editor, adding to a workout) or a single one (swapping an exercise mid-workout).
+// Optionally lists one muscle group first. You can also create a new exercise right here.
 
 import { getAll } from '../db.js';
 import { el, chips } from '../ui.js';
@@ -8,8 +8,9 @@ import { filterExercises, groupFilterOptions, exerciseMeta } from '../screens/ex
 import { exerciseForm, createExercise } from '../screens/exercise-edit.js';
 
 // Opens the picker. alreadyAdded: ids shown as "Added" and not selectable.
+// single: one tap picks and closes. priorityGroup: this muscle group is listed first.
 // Resolves with an array of chosen exercise ids ([] if closed).
-export function pickExercises({ alreadyAdded = [], title = 'Add exercises' } = {}) {
+export function pickExercises({ alreadyAdded = [], title = 'Add exercises', single = false, priorityGroup = null } = {}) {
   return new Promise(async (resolve) => {
     const root = document.getElementById('modal-root');
     const added = new Set(alreadyAdded);
@@ -43,37 +44,46 @@ export function pickExercises({ alreadyAdded = [], title = 'Add exercises' } = {
       addButton.textContent = selected.length ? `Add ${selected.length}` : 'Add';
     }
 
+    function itemButton(e) {
+      const isAdded = added.has(e.id);
+      const isSelected = selected.includes(e.id);
+      return el('button', {
+        class: 'list-item' + (isSelected ? ' list-item-selected' : ''),
+        disabled: isAdded,
+        'aria-pressed': isSelected ? 'true' : 'false',
+        onclick: () => {
+          if (single) { finish([e.id]); return; }
+          const i = selected.indexOf(e.id);
+          if (i >= 0) selected.splice(i, 1); else selected.push(e.id);
+          draw();
+        },
+      },
+      el('div', { class: 'list-item-main' },
+        el('div', { class: 'list-item-title' }, e.name),
+        el('div', { class: 'muted small' }, exerciseMeta(e))),
+      el('span', { class: 'pick-mark', 'aria-hidden': 'true' },
+        isAdded ? 'Added' : isSelected ? String(selected.indexOf(e.id) + 1) : ''));
+    }
+
     function draw() {
       const items = filterExercises(all, state);
       if (!items.length) {
         list.replaceChildren(el('p', { class: 'muted center' },
           all.some((e) => !e.archived) ? 'No exercises match.' : 'No exercises yet — create one below.'));
+      } else if (priorityGroup && !state.group) {
+        const same = items.filter((e) => e.muscleGroup === priorityGroup);
+        const other = items.filter((e) => e.muscleGroup !== priorityGroup);
+        list.replaceChildren(
+          ...(same.length ? [el('div', { class: 'list-heading' }, `Same muscle group · ${priorityGroup}`), ...same.map(itemButton)] : []),
+          ...(other.length ? [el('div', { class: 'list-heading' }, 'Other exercises'), ...other.map(itemButton)] : []));
       } else {
-        list.replaceChildren(...items.map((e) => {
-          const isAdded = added.has(e.id);
-          const isSelected = selected.includes(e.id);
-          return el('button', {
-            class: 'list-item' + (isSelected ? ' list-item-selected' : ''),
-            disabled: isAdded,
-            'aria-pressed': isSelected ? 'true' : 'false',
-            onclick: () => {
-              const i = selected.indexOf(e.id);
-              if (i >= 0) selected.splice(i, 1); else selected.push(e.id);
-              draw();
-            },
-          },
-          el('div', { class: 'list-item-main' },
-            el('div', { class: 'list-item-title' }, e.name),
-            el('div', { class: 'muted small' }, exerciseMeta(e))),
-          el('span', { class: 'pick-mark', 'aria-hidden': 'true' },
-            isAdded ? 'Added' : isSelected ? String(selected.indexOf(e.id) + 1) : ''));
-        }));
+        list.replaceChildren(...items.map(itemButton));
       }
       updateAddButton();
     }
 
     async function createNew() {
-      const form = exerciseForm({ name: searchInput.value.trim() }, all);
+      const form = exerciseForm({ name: searchInput.value.trim(), muscleGroup: priorityGroup || undefined }, all);
       const errorBox = el('p', { class: 'error', role: 'alert' });
       const overlay = el('div', { class: 'overlay' },
         el('div', { class: 'dialog', role: 'dialog', 'aria-modal': 'true' },
@@ -87,6 +97,7 @@ export function pickExercises({ alreadyAdded = [], title = 'Add exercises' } = {
                 const r = form.read();
                 if (!r.ok) { errorBox.textContent = r.error; return; }
                 const ex = await createExercise(r.values);
+                if (single) { overlay.remove(); finish([ex.id]); return; }
                 all = await getAll('exercises');
                 selected.push(ex.id);
                 state.search = '';
@@ -97,7 +108,7 @@ export function pickExercises({ alreadyAdded = [], title = 'Add exercises' } = {
                 overlay.remove();
                 draw();
               },
-            }, 'Create and select'),
+            }, single ? 'Create and use' : 'Create and select'),
             el('button', { class: 'btn btn-plain', onclick: () => overlay.remove() }, 'Cancel'))));
       root.append(overlay);
     }
@@ -108,9 +119,12 @@ export function pickExercises({ alreadyAdded = [], title = 'Add exercises' } = {
         el('h1', {}, title)),
       el('div', { class: 'filters' }, searchInput, filterSlot),
       list,
-      el('div', { class: 'sheet-bar' },
-        el('button', { class: 'btn btn-plain', onclick: createNew }, '+ New'),
-        addButton));
+      single
+        ? el('div', { class: 'sheet-bar sheet-bar-single' },
+          el('button', { class: 'btn btn-plain', onclick: createNew }, '+ New exercise'))
+        : el('div', { class: 'sheet-bar' },
+          el('button', { class: 'btn btn-plain', onclick: createNew }, '+ New'),
+          addButton));
 
     root.append(sheet);
     draw();

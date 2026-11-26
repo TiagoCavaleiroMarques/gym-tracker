@@ -411,3 +411,6 @@ body:has(.rest-bar:not([hidden])) .action-bar { bottom: calc(var(--tabbar-h) + v
 .stat-value { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .summary-entry { margin-bottom: 0; }
 .summary-sets { margin-top: 6px; font-variant-numeric: tabular-nums; word-spacing: 2px; }
+
+.list-heading { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 10px 2px 2px; }
+.sheet-bar-single { grid-template-columns: 1fr; }
