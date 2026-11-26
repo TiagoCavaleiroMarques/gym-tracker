@@ -30,8 +30,6 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 
-body { min-height: 100dvh; }
-
 button, input, select, textarea { font: inherit; color: inherit; }
 
 h1 { font-size: 1.75rem; margin: 0; }
