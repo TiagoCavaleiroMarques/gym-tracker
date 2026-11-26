@@ -296,3 +296,118 @@ textarea.input { resize: vertical; }
   background: linear-gradient(to top, var(--bg) 75%, transparent);
 }
 .sheet-bar { max-width: none; }
+
+/* ---------- workout tab ---------- */
+
+.template-row { display: flex; gap: 8px; align-items: stretch; }
+.template-row .template-item { flex: 1; }
+.edit-template { flex: none; min-width: 64px; padding: 0 12px; border-radius: var(--radius); }
+.start-mark { color: var(--accent); font-size: 1.1rem; }
+.resume-card { border-color: var(--accent); }
+.resume-card h2 { font-size: 1.4rem; margin: 2px 0 4px; }
+.resume-card .btn { margin-top: 12px; }
+
+.link-btn {
+  display: block; margin: 14px auto 0; min-height: 44px; padding: 0 12px;
+  border: 0; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.link-danger { color: var(--danger); }
+
+/* ---------- live session ---------- */
+
+.session-header {
+  position: sticky; top: 0; z-index: 8;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: -16px -16px 12px; padding: 12px 16px;
+  background: rgba(15, 17, 21, 0.94); backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--border);
+}
+.session-title { min-width: 0; }
+.session-title h1 { font-size: 1.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.session-title .muted { font-variant-numeric: tabular-nums; }
+
+.session-list { display: flex; flex-direction: column; gap: 12px; }
+.entry-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 12px 12px; }
+.entry-skipped { opacity: 0.6; }
+.entry-head { display: flex; align-items: center; gap: 4px; }
+.entry-title { flex: 1; min-width: 0; padding: 8px 0; }
+.last-time { font-size: 0.85rem; color: var(--muted); padding: 2px 0 10px; }
+
+.sets { display: flex; flex-direction: column; gap: 6px; }
+.set-row { display: flex; align-items: center; gap: 8px; }
+.set-main {
+  flex: 1; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 12px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg); text-align: left; cursor: pointer;
+}
+.set-num { color: var(--muted); font-weight: 700; min-width: 16px; }
+.set-values { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.set-done .set-values { color: var(--accent); }
+.set-check {
+  flex: none; width: 52px; height: 52px; border-radius: 50%;
+  border: 2px solid var(--border); background: transparent; color: var(--muted);
+  font-size: 1.3rem; font-weight: 800; cursor: pointer;
+}
+.set-check-on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+.set-open {
+  border: 2px solid var(--accent); border-radius: 14px; padding: 10px 10px 12px;
+  background: #141a17; display: flex; flex-direction: column; gap: 10px;
+  scroll-margin-top: 90px; scroll-margin-bottom: 170px;
+}
+.set-open.set-done { border-color: var(--border); background: var(--bg); }
+.set-open-head { display: flex; align-items: center; justify-content: space-between; }
+.set-open-title { font-weight: 700; }
+.set-open-head .link-btn { margin: 0; min-height: 36px; }
+
+.big-control { display: grid; grid-template-columns: 72px 1fr 72px; gap: 8px; align-items: center; }
+.big-step { min-height: 64px; padding: 0; font-size: 2rem; font-weight: 500; }
+.big-field {
+  display: flex; align-items: baseline; justify-content: center; gap: 6px;
+  min-height: 64px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); padding: 0 8px;
+}
+.big-input {
+  width: 100%; min-width: 0; border: 0; background: transparent; text-align: right;
+  font-size: 2.1rem; font-weight: 700; font-variant-numeric: tabular-nums; padding: 8px 0;
+}
+.big-input:focus { outline: none; }
+.big-field:focus-within { outline: 2px solid var(--accent); outline-offset: -1px; }
+.big-unit { color: var(--muted); font-weight: 600; min-width: 36px; }
+.big-done { min-height: 60px; font-size: 1.15rem; }
+.add-set { margin-top: 8px; min-height: 44px; }
+.add-exercise { margin-top: 14px; }
+.discard-link { margin-top: 18px; }
+
+/* ---------- rest timer ---------- */
+
+.rest-bar {
+  position: fixed; left: 0; right: 0; z-index: 20;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+  background: #1b2130; border-top: 1px solid var(--border);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+}
+.rest-progress { height: 4px; background: var(--surface-2); }
+.rest-progress-fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.25s linear; }
+.rest-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; max-width: 640px; margin: 0 auto; }
+.rest-label { display: flex; flex-direction: column; line-height: 1.1; }
+.rest-time { font-size: 2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rest-buttons { display: flex; gap: 6px; }
+.rest-buttons .btn { min-width: 0; padding: 0 12px; }
+.rest-done {
+  display: none; width: 100%; min-height: 72px; border: 0;
+  background: var(--accent); color: var(--accent-text); font-size: 1.2rem; font-weight: 800; cursor: pointer;
+}
+.rest-bar-done .rest-progress, .rest-bar-done .rest-row { display: none; }
+.rest-bar-done .rest-done { display: block; }
+
+body:has(.rest-bar:not([hidden])) .screen { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 110px); }
+body:has(.rest-bar:not([hidden])) .toast-root { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 96px); }
+body:has(.rest-bar:not([hidden])) .action-bar { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 76px); }
+
+/* ---------- summary ---------- */
+
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+.stat-value { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.summary-entry { margin-bottom: 0; }
+.summary-sets { margin-top: 6px; font-variant-numeric: tabular-nums; word-spacing: 2px; }

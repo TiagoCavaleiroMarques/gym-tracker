@@ -1,10 +1,11 @@
 // app.js — Startup and routing. Opens the database (running any migrations), asks Chrome
 // to keep the data permanently, registers the service worker, and draws the screen that
-// matches the address hash, e.g. #/workout, #/exercises, #/exercises/<id>, #/templates/new.
+// matches the address hash, e.g. #/workout, #/exercises/<id>, #/templates/new, #/session.
 
 import { initDB } from './db.js';
 import { el } from './ui.js';
 import { setNavHandler, replace } from './nav.js';
+import { initRestTimer } from './components/rest-timer.js';
 import * as workout from './screens/workout.js';
 import * as historyScreen from './screens/history.js';
 import * as progress from './screens/progress.js';
@@ -13,6 +14,8 @@ import * as exercises from './screens/exercises.js';
 import * as exerciseEdit from './screens/exercise-edit.js';
 import * as templates from './screens/templates.js';
 import * as templateEdit from './screens/template-edit.js';
+import * as sessionScreen from './screens/session.js';
+import * as summary from './screens/summary.js';
 
 const DEFAULT_ROUTE = 'workout';
 
@@ -24,6 +27,8 @@ const routes = {
   settings: { screen: settings, tab: 'settings' },
   exercises: { screen: exercises, detail: exerciseEdit, tab: 'workout' },
   templates: { screen: templates, detail: templateEdit, tab: 'workout' },
+  session: { screen: sessionScreen, tab: 'workout' },
+  summary: { screen: summary, detail: summary, tab: 'workout' },
 };
 
 const screenEl = document.getElementById('screen');
@@ -106,6 +111,7 @@ async function start() {
     return;
   }
   requestPersistentStorage();
+  initRestTimer();
   if (!window.history.state) window.history.replaceState({ depth: 0 }, '', location.hash || '#/workout');
   setNavHandler(showScreen);
   showScreen();

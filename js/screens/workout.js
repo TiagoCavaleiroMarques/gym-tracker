@@ -1,14 +1,16 @@
 // screens/workout.js — The Workout tab (the app's home screen).
-// Shows your templates and shortcuts to Templates and Exercises.
-// Starting a workout and "Resume session" arrive in step 3; for now tapping a template opens it.
+// If a workout is in progress: offers Resume (or Discard). Otherwise: tap a template to
+// start it, start an empty workout, or edit templates and exercises.
 
 import { getAll } from '../db.js';
-import { el } from '../ui.js';
+import { el, toast, choiceDialog, formatDateTime } from '../ui.js';
 import { go } from '../nav.js';
 import { sortTemplates, exerciseNamesPreview } from './templates.js';
+import { getActiveSession, startSession, discardSession, countSets } from '../logic/sessions.js';
+import { stopRest } from '../components/rest-timer.js';
 
 export async function render(container) {
-  const [templateList, exerciseList] = await Promise.all([getAll('templates'), getAll('exercises')]);
+  const [templateList, exerciseList, active] = await Promise.all([getAll('templates'), getAll('exercises'), getActiveSession()]);
   const exercisesById = new Map(exerciseList.map((e) => [e.id, e]));
   const templates = sortTemplates(templateList);
   const hasExercises = exerciseList.some((e) => !e.archived);
@@ -19,6 +21,47 @@ export async function render(container) {
 
   container.append(el('header', { class: 'screen-header' }, el('h1', {}, 'Workout')));
 
+  // ----- workout in progress -----
+  if (active) {
+    const { done, pending } = countSets(active);
+    container.append(
+      el('section', { class: 'card resume-card' },
+        el('div', { class: 'muted small' }, 'Workout in progress'),
+        el('h2', {}, active.templateName || 'Workout'),
+        el('p', { class: 'muted small' }, `Started ${formatDateTime(active.startedAt)} · ${done}/${done + pending} sets done`),
+        el('button', { class: 'btn btn-primary btn-block', onclick: () => go('#/session') }, 'Resume workout'),
+        el('button', {
+          class: 'link-btn link-danger',
+          onclick: async () => {
+            const c = await choiceDialog({
+              title: 'Discard this workout?',
+              body: 'Everything logged in this workout will be deleted.',
+              choices: [
+                { label: 'Discard workout', value: 'discard', style: 'danger' },
+                { label: 'Cancel', value: null, style: 'plain' },
+              ],
+            });
+            if (c !== 'discard') return;
+            await discardSession(active.id);
+            stopRest();
+            toast('Workout discarded');
+            container.replaceChildren();
+            render(container);
+          },
+        }, 'Discard workout')),
+      shortcuts);
+    return;
+  }
+
+  let starting = false; // guards against a double tap starting two workouts
+  const start = async (template) => {
+    if (starting) return;
+    starting = true;
+    await startSession(template);
+    go('#/session');
+  };
+
+  // ----- nothing set up yet -----
   if (!templates.length) {
     container.append(el('section', { class: 'card' },
       el('h2', {}, 'Get started'),
@@ -30,18 +73,24 @@ export async function render(container) {
         class: 'btn btn-primary btn-block',
         onclick: () => go(hasExercises ? '#/templates/new' : '#/exercises/new'),
       }, hasExercises ? 'Create your first template' : 'Add your first exercise')),
+    hasExercises ? el('button', { class: 'btn btn-plain btn-block', onclick: () => start(null) }, 'Start empty workout') : '',
     shortcuts);
     return;
   }
 
+  // ----- pick a template -----
   container.append(
-    el('div', { class: 'list' }, templates.map((t) => el('button', {
-      class: 'list-item template-item', onclick: () => go('#/templates/' + encodeURIComponent(t.id)),
-    },
-    el('div', { class: 'list-item-main' },
-      el('div', { class: 'list-item-title' }, t.name),
-      el('div', { class: 'muted small' }, exerciseNamesPreview(t, exercisesById, 4))),
-    el('span', { class: 'chevron', 'aria-hidden': 'true' }, '›')))),
-    el('p', { class: 'muted small center' }, 'Starting a workout arrives in the next update.'),
+    el('p', { class: 'muted small' }, 'Tap a template to start.'),
+    el('div', { class: 'list' }, templates.map((t) => el('div', { class: 'template-row' },
+      el('button', { class: 'list-item template-item', onclick: () => start(t) },
+        el('div', { class: 'list-item-main' },
+          el('div', { class: 'list-item-title' }, t.name),
+          el('div', { class: 'muted small' }, exerciseNamesPreview(t, exercisesById, 4))),
+        el('span', { class: 'start-mark', 'aria-hidden': 'true' }, '▶')),
+      el('button', {
+        class: 'btn btn-plain edit-template', 'aria-label': `Edit ${t.name}`,
+        onclick: () => go('#/templates/' + encodeURIComponent(t.id)),
+      }, 'Edit')))),
+    el('button', { class: 'btn btn-plain btn-block', onclick: () => start(null) }, 'Start empty workout'),
     shortcuts);
 }
