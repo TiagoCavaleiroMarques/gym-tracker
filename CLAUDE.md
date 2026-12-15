@@ -160,4 +160,12 @@ Deliver one step at a time. At the end of each step, tell me what to test on my 
 
 Keep this short and up to date so any new session knows where we are.
 
-- (Claude: fill in which build steps are done, and the current schema version.)
+- Step 1 Skeleton: done (v0.1.0–0.1.1). PWA shell, manifest, service worker,
+  bottom nav, IndexedDB with migrations + pre-migration snapshots, Export/Import.
+- Step 2 Exercise library + templates: done (v0.2.0).
+- Step 3 Live session logging, rest timer, prefill: done (v0.3.0).
+  Extra: swap an exercise mid-workout (v0.3.1).
+- Step 4 Progression hints: next. progression.js only does last-session prefill so far.
+- Step 5 History: not started (placeholder screen).
+- Step 6 PRs + charts: not started (placeholder screen; stats.js has volume/top set only).
+- Current: app v0.3.1, SW cache gym-v0.3.1, schemaVersion 1.
