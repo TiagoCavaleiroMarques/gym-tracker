@@ -38,7 +38,7 @@ export async function render(container, [id]) {
       return el('div', { class: 'card summary-entry' },
         el('div', { class: 'list-item-title' }, exercises.get(entry.exerciseId)?.name || 'Unknown exercise'),
         el('div', { class: 'muted small' }, `${plural(sets.length, 'set')} · ${formatVolume(entryVolume(entry))}`),
-        el('div', { class: 'summary-sets' }, sets.map((s) => `${kg(s.weightKg)} × ${s.reps}`).join('   ')));
+        el('div', { class: 'summary-sets' }, sets.map((s) => `${kg(s.weightKg)} × ${s.reps}`).join(' · ')));
     })),
     el('div', { class: 'action-bar' },
       el('button', { class: 'btn btn-primary btn-block', onclick: () => replace('#/workout') }, 'Done')));

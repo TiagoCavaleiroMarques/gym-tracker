@@ -3,7 +3,7 @@
 
 import { getAll, get, put, newId } from '../db.js';
 import { el, toast, choiceDialog, chips, stepper, field, subHeader, kg } from '../ui.js';
-import { back, refresh } from '../nav.js';
+import { back, refresh, go } from '../nav.js';
 import { MUSCLE_GROUPS, EQUIPMENT, DEFAULT_INCREMENT_BY_EQUIPMENT, LIMITS } from '../constants.js';
 
 // Builds the form. `initial` is an exercise (or {} for new). `others` = all other exercises,
@@ -150,6 +150,10 @@ export async function render(container, [id]) {
 
   container.append(
     subHeader(isNew ? 'New exercise' : 'Edit exercise', leave),
+    isNew ? '' : el('button', {
+      class: 'btn btn-plain btn-block history-link',
+      onclick: () => go('#/exercise-history/' + encodeURIComponent(existing.id)),
+    }, 'View history'),
     el('section', { class: 'card' }, form.node, errorBox),
     archiveCard || '',
     el('div', { class: 'action-bar' },

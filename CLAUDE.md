@@ -23,12 +23,14 @@ A phone-first Progressive Web App (PWA) for Android, installed to my home screen
 | Platform | PWA, phone-first, Android (Chrome). No desktop layout needed beyond "doesn't break". |
 | Users | Just me. No accounts, no login, no sync, no backend. |
 | Storage | IndexedDB, local only. Call `navigator.storage.persist()` on first run. |
-| Backup | One-tap Export to JSON (download file) and Import from JSON (with confirmation, replaces or merges). |
+| Backup | One-tap Export to JSON (download file) and Import from JSON (with confirmation, replaces or merges). Progress photos are too big for this file: they get a separate photo export/import. |
 | Units | kg only. Weights in 0.5 kg steps are allowed. |
 | Stack | Plain HTML + CSS + vanilla JavaScript (ES modules). No framework, no build step, no npm in the shipped app. |
 | Charts | Chart.js, vendored locally in the project (no CDN), so charts work offline. |
 | Offline | Service worker caches all app files (cache-first). Bump the cache version on every release so updates arrive. |
 | Hosting | GitHub Pages, served from this repo. Data never leaves the phone. Hosting only serves the app files. |
+| Runs | No live Strava connection (Strava's API reportedly became subscriber-only in Oct 2026). Runs come in by importing Strava's "Download your account" ZIP, parsed on the phone, plus manual entry. |
+| Reminders | A PWA can't reliably schedule its own notifications without a server. Weigh-in reminders are a recurring Google Calendar event linking to the app, plus an in-app nudge. |
 | Language | English UI. |
 
 ## File structure
@@ -63,6 +65,12 @@ Notes:
 - Every set has `type: 'working'` for now. A warm-up toggle may come later, so stats and progression must already filter on `type === 'working'`.
 - Exercises are archived, never hard-deleted, so history stays intact.
 - Editing a template never changes past sessions.
+- Each session entry also stores `target: { sets, repMin, repMax, incrementKg, restSec }`, a snapshot of the plan it was started with (used by progression hints). While a session is in progress an entry may carry `skipped: true`; that flag is dropped when the session is finished, along with sets that were never completed.
+
+Planned stores (added by migrations when their step is built, not yet in the app):
+- `bodyweight`: `{ id, date ('YYYY-MM-DD'), weightKg, notes }`
+- `runs`: `{ id, source ('strava' | 'manual'), externalId (Strava activity id, nullable), startedAt, name, distanceM, durationSec, bestEfforts: { '1000': sec, '5000': sec, '10000': sec } }`
+- `photos`: `{ id, date, blob, mimeType, notes }`. Photos are kept out of the JSON backup and get their own export (see Fixed decisions).
 
 ## v1 features
 
@@ -83,6 +91,13 @@ Notes:
 - **PRs:** detect and badge new records for heaviest weight, best e1RM, and most reps at a given weight. Show a PR list per exercise. Celebrate a new PR briefly in the session (subtle, no confetti overload).
 - **Export / Import:** in Settings. Export is a full JSON dump including `schemaVersion`, with a filename like `gym-backup-YYYY-MM-DD.json`. Import validates the file, shows what it contains, and asks before replacing data. Show "Last backup: X days ago" in Settings and gently nudge if it's more than 14 days.
 - **Progression hints** (see below).
+
+## v1 expansion (agreed 2026-12-16)
+
+- **Body weight log:** log weight (0.1 kg steps) with date. Weekly weigh-in is the routine (same day, morning, before eating). Chart with a smoothed trend line so single readings don't mislead. In-app nudge on the Workout screen when the last weigh-in is over 7 days old; the weekly reminder itself is a Google Calendar event.
+- **Runs:** import the Strava bulk-export ZIP (activities.csv + original GPX/FIT/TCX files), skip runs already imported, and add runs manually. PRs for 1K, 5K and 10K, including the fastest stretch inside a longer run (computed from the GPS track). List of runs, PR list with dates, pace chart.
+- **Progress photos:** every 4 weeks, ideally on a weigh-in morning. Stored on the phone, shown side by side with an earlier photo. Separate photo export/import.
+- Where they live: Progress tab gets sections (Gym / Runs / Body). Logging a weigh-in or a run is reachable from the Workout tab.
 
 ## Progression logic (double progression)
 
@@ -142,17 +157,19 @@ After changes are on the branch GitHub Pages serves from, Pages redeploys in abo
 - Session tags and notes ("slept badly", "machine taken").
 - Exercise substitutions.
 - Plan versioning / training blocks, deload reminders.
-- Gym visit heatmap and streaks, bodyweight log.
-- Link with my running log.
+- Gym visit heatmap and streaks.
 
 ## Build order
 
 1. Skeleton: PWA shell, manifest, service worker, navigation, IndexedDB with schema/migrations, Export/Import.
 2. Exercise library + templates.
 3. Live session logging + rest timer + prefill.
-4. Progression hints.
-5. History + per-exercise history.
-6. Stats: PRs, charts.
+4. History + per-exercise history (view and edit past sessions).
+5. Progression hints.
+6. Body weight log + weekly reminder.
+7. Gym stats: PRs, charts.
+8. Runs: Strava ZIP import, manual runs, 1K/5K/10K PRs.
+9. Progress photos + photo backup.
 
 Deliver one step at a time. At the end of each step, tell me what to test on my phone before moving on.
 
@@ -165,7 +182,9 @@ Keep this short and up to date so any new session knows where we are.
 - Step 2 Exercise library + templates: done (v0.2.0).
 - Step 3 Live session logging, rest timer, prefill: done (v0.3.0).
   Extra: swap an exercise mid-workout (v0.3.1).
-- Step 4 Progression hints: next. progression.js only does last-session prefill so far.
-- Step 5 History: not started (placeholder screen).
-- Step 6 PRs + charts: not started (placeholder screen; stats.js has volume/top set only).
-- Current: app v0.3.1, SW cache gym-v0.3.1, schemaVersion 1.
+- 2026-12-16: plan reordered and expanded (body weight, runs, photos). See Build order.
+- Step 4 History: built (v0.4.0). History tab (workouts by month / by exercise), view + edit
+  past workouts (#/history/<id>), per-exercise history (#/exercise-history/<id>, also from Edit exercise).
+- Step 5 Progression hints: not started. progression.js only does last-session prefill so far.
+- Steps 6–9: not started (Progress tab is a placeholder; stats.js has volume/top set only).
+- Current: app v0.4.0, SW cache gym-v0.4.0, schemaVersion 1.

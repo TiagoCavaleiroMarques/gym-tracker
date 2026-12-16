@@ -414,3 +414,19 @@ body:has(.rest-bar:not([hidden])) .action-bar { bottom: calc(var(--tabbar-h) + v
 
 .list-heading { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 10px 2px 2px; }
 .sheet-bar-single { grid-template-columns: 1fr; }
+
+/* ---------- history ---------- */
+
+.month-title { font-size: 0.95rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 14px 0 2px; }
+.list .month-title:first-child { margin-top: 0; }
+.card-link { display: block; width: 100%; text-align: left; cursor: pointer; }
+.card-link:active { background: var(--surface-2); }
+.card-link .list-item-title { justify-content: flex-start; }
+.chevron-end { margin-left: auto; line-height: 1; }
+.pre-wrap { white-space: pre-wrap; }
+.history-link { margin-bottom: 12px; }
+.field-inline { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+.input-short { width: 96px; text-align: center; }
+.set-edit-row { gap: 6px; }
+.set-edit-field { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.set-input { width: 100%; min-width: 0; min-height: var(--tap); padding: 6px 8px; text-align: center; font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
