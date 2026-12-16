@@ -197,4 +197,5 @@ Keep this short and up to date so any new session knows where we are.
   - 8 Runs: #/runs and Progress → Runs. Strava ZIP import (activities.csv + FIT/GPX/TCX, .gz ok),
     re-import skips known activity ids. Manual runs. Pace chart.
   - 9 Photos: #/photos, compare two dates, ZIP photo backup.
-- Current: app v0.9.0, SW cache gym-v0.9.0, schemaVersion 2.
+- v0.9.1: ZIP pickers have no file-type filter (some Android pickers greyed out Strava ZIPs).
+- Current: app v0.9.1, SW cache gym-v0.9.1, schemaVersion 2.

@@ -102,7 +102,7 @@ export async function section(container) {
   const cleanup = () => charts.forEach((c) => c.destroy());
 
   const fileInput = el('input', {
-    type: 'file', accept: '.zip,application/zip', hidden: true,
+    type: 'file', hidden: true, // no type filter: some Android pickers grey out ZIPs
     onchange: (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onImportFile(f, draw); },
   });
 
