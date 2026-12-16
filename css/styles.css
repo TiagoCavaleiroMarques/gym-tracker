@@ -430,3 +430,9 @@ body:has(.rest-bar:not([hidden])) .action-bar { bottom: calc(var(--tabbar-h) + v
 .set-edit-row { gap: 6px; }
 .set-edit-field { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .set-input { width: 100%; min-width: 0; min-height: var(--tap); padding: 6px 8px; text-align: center; font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- progression hints ---------- */
+
+.hint { font-weight: 700; font-size: 0.95rem; padding: 6px 10px; border-radius: 10px; margin: 2px 0 6px; background: var(--surface-2); }
+.hint-add { color: var(--accent); background: #1d2a22; }
+.hint-drop { color: var(--warn); background: #2b2616; }

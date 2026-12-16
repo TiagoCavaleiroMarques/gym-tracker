@@ -7,7 +7,7 @@ import { getAll, put, getSettings } from '../db.js';
 import { el, toast, choiceDialog, kg, formatSeconds, formatDate } from '../ui.js';
 import { replace } from '../nav.js';
 import { getActiveSession, finishSession, discardSession, buildEntry, defaultTarget, countSets } from '../logic/sessions.js';
-import { lastPerformance } from '../logic/progression.js';
+import { lastPerformance, progressionHint } from '../logic/progression.js';
 import { pickExercises } from '../components/exercise-picker.js';
 import { startRest, stopRest } from '../components/rest-timer.js';
 
@@ -62,6 +62,7 @@ export async function render(container) {
   const exercises = new Map(exerciseList.map((e) => [e.id, e]));
   const history = allSessions.filter((s) => s.endedAt && s.id !== session.id);
   const lastCache = new Map();
+  const hintCache = new WeakMap();
   const lastFor = (exerciseId) => {
     if (!lastCache.has(exerciseId)) lastCache.set(exerciseId, lastPerformance(history, exerciseId));
     return lastCache.get(exerciseId);
@@ -173,11 +174,15 @@ export async function render(container) {
     }
 
     const last = lastFor(entry.exerciseId);
+    if (!hintCache.has(entry)) hintCache.set(entry, progressionHint(history, entry.exerciseId, entry.target, ex));
+    const hint = hintCache.get(entry);
+    const hintLine = hint ? el('div', { class: `hint hint-${hint.kind}` }, hint.text) : null;
     const lastLine = last
       ? el('div', { class: 'last-time' }, `Last time (${formatDate(last.session.startedAt)}): `, last.sets.map(formatSet).join(', '))
       : el('div', { class: 'last-time' }, 'First time — enter the weight you use.');
 
     return el('section', { class: 'entry-card' }, head,
+      hintLine,
       lastLine,
       el('div', { class: 'sets' }, entry.sets.map((set, si) =>
         current && current.set === set ? openSetRow(entry, set, si) : compactSetRow(entry, set, si))),

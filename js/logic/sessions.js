@@ -5,7 +5,7 @@
 // Planned sets that were never completed are dropped when the workout is finished.
 
 import { getAll, get, put, remove, newId, getSettings } from '../db.js';
-import { lastPerformance, prefillSets } from './progression.js';
+import { lastPerformance, prefillSets, progressionHint } from './progression.js';
 import { workingSets } from './stats.js';
 import { TEMPLATE_ROW_DEFAULTS } from '../constants.js';
 
@@ -25,12 +25,14 @@ export function defaultTarget(exercise, settings) {
   };
 }
 
-// Builds a session entry with sets prefilled from the last time.
+// Builds a session entry with sets prefilled from the last time, following the
+// progression hint (e.g. +2.5 kg when every set reached the top of the rep range).
 // If setCount isn't given: last time's number of sets, or the target.
 export function buildEntry(exercise, target, history, setCount) {
   const last = lastPerformance(history, exercise.id);
+  const hint = progressionHint(history, exercise.id, target, exercise);
   const count = setCount ?? (last ? last.sets.length : target.sets);
-  return { exerciseId: exercise.id, position: 0, target, sets: prefillSets(last, count, exercise) };
+  return { exerciseId: exercise.id, position: 0, target, sets: prefillSets(last, count, exercise, hint) };
 }
 
 // template = a template record, or null for an empty workout.
