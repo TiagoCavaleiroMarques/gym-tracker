@@ -1,11 +1,11 @@
 // screens/summary.js — Workout summary (#/summary/<id>), shown after finishing a workout:
 // duration, exercises, sets, total volume, and what you did per exercise.
-// (New-PR badges are added in step 6.)
+// New personal records from this workout are listed at the top.
 
 import { get, getAll } from '../db.js';
-import { el, kg, formatDateTime, plural } from '../ui.js';
+import { el, kg, formatDateTime, plural, setText } from '../ui.js';
 import { replace } from '../nav.js';
-import { workingSets, entryVolume, sessionVolume, sessionSetCount } from '../logic/stats.js';
+import { workingSets, entryVolume, sessionVolume, sessionSetCount, sessionPRs, prLabel } from '../logic/stats.js';
 import { formatDuration } from './session.js';
 
 export function formatVolume(v) {
@@ -13,7 +13,7 @@ export function formatVolume(v) {
 }
 
 export async function render(container, [id]) {
-  const [session, exerciseList] = await Promise.all([get('sessions', id), getAll('exercises')]);
+  const [session, exerciseList, allSessions] = await Promise.all([get('sessions', id), getAll('exercises'), getAll('sessions')]);
   const exercises = new Map(exerciseList.map((e) => [e.id, e]));
 
   if (!session) {
@@ -33,6 +33,7 @@ export async function render(container, [id]) {
       stat('Exercises', String(session.entries.length)),
       stat('Sets', String(sessionSetCount(session))),
       stat('Volume', formatVolume(sessionVolume(session)))),
+    prCard(sessionPRs(session, allSessions), exercises),
     el('div', { class: 'list' }, session.entries.map((entry) => {
       const sets = workingSets(entry);
       return el('div', { class: 'card summary-entry' },
@@ -42,4 +43,16 @@ export async function render(container, [id]) {
     })),
     el('div', { class: 'action-bar' },
       el('button', { class: 'btn btn-primary btn-block', onclick: () => replace('#/workout') }, 'Done')));
+}
+
+// "New records" card for a finished workout (or nothing if there are none).
+export function prCard(prs, exercises) {
+  if (!prs.length) return null;
+  return el('section', { class: 'card pr-card' },
+    el('h2', {}, `🏆 ${prs.length === 1 ? 'New record' : 'New records'}`),
+    prs.map((r) => el('div', { class: 'pr-row' },
+      el('div', {},
+        el('div', {}, exercises.get(r.exerciseId)?.name || 'Exercise'),
+        el('div', { class: 'muted small' }, r.kinds.map(prLabel).join(' · '))),
+      el('div', { class: 'pr-value-small' }, setText(r.sets[r.kinds[0]])))));
 }

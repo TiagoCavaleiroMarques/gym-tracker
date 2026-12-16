@@ -18,6 +18,10 @@ import * as sessionScreen from './screens/session.js';
 import * as summary from './screens/summary.js';
 import * as sessionView from './screens/session-view.js';
 import * as exerciseHistory from './screens/exercise-history.js';
+import * as exerciseProgress from './screens/exercise-progress.js';
+import * as bodyScreen from './screens/body.js';
+import * as runsScreen from './screens/runs.js';
+import * as photosScreen from './screens/photos.js';
 
 const DEFAULT_ROUTE = 'workout';
 
@@ -26,6 +30,10 @@ const routes = {
   workout: { screen: workout, tab: 'workout' },
   history: { screen: historyScreen, detail: sessionView, tab: 'history' },
   'exercise-history': { screen: exerciseHistory, tab: 'history' },
+  'exercise-progress': { screen: exerciseProgress, tab: 'progress' },
+  body: { screen: bodyScreen, tab: 'progress' },
+  runs: { screen: runsScreen, tab: 'progress' },
+  photos: { screen: photosScreen, tab: 'progress' },
   progress: { screen: progress, tab: 'progress' },
   settings: { screen: settings, tab: 'settings' },
   exercises: { screen: exercises, detail: exerciseEdit, tab: 'workout' },

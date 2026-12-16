@@ -70,7 +70,8 @@ function backupSection(settings, hasData) {
       el('button', { class: 'btn btn-primary btn-block', onclick: onExport }, 'Export backup'),
       el('button', { class: 'btn btn-plain btn-block', onclick: () => fileInput.click() }, 'Import backup'),
       fileInput),
-    el('p', { class: 'muted small' }, 'Export saves a file to your phone’s Downloads folder. Copy it to Google Drive or email it to yourself to keep it safe.')
+    el('p', { class: 'muted small' }, 'Export saves a file to your phone’s Downloads folder. Copy it to Google Drive or email it to yourself to keep it safe.'),
+    el('p', { class: 'muted small' }, 'Progress photos are too big for this file: back them up from Progress → Body → Open photos.')
   );
 }
 
@@ -111,14 +112,16 @@ async function onFileChosen(e) {
     el('ul', { class: 'summary-list' },
       el('li', {}, plural(s.exercises, 'exercise')),
       el('li', {}, plural(s.templates, 'template')),
-      el('li', {}, plural(s.sessions, 'workout'))),
+      el('li', {}, plural(s.sessions, 'workout')),
+      el('li', {}, plural(s.bodyweight || 0, 'weigh-in')),
+      el('li', {}, plural(s.runs || 0, 'run'))),
     el('p', { class: 'muted small' }, range),
     el('p', { class: 'muted small' }, `On this phone now: ${plural(current.exercises, 'exercise')}, ${plural(current.templates, 'template')}, ${plural(current.sessions, 'workout')}.`),
     parsed.unknownSections.length
       ? el('p', { class: 'nudge small' }, `This file also contains sections this version doesn’t understand (${parsed.unknownSections.join(', ')}). They will not be imported.`)
       : null,
     el('p', { class: 'small' }, 'Replace: this phone ends up exactly like the backup. Merge: adds anything from the backup that’s missing here and keeps everything already on this phone.'),
-    el('p', { class: 'muted small' }, 'A safety copy of your current data is saved first either way.'),
+    el('p', { class: 'muted small' }, 'A safety copy of your current data is saved first either way. Progress photos aren’t affected (they have their own backup).'),
   ];
 
   const mode = await choiceDialog({
@@ -194,7 +197,7 @@ async function storageSection(summary) {
   return el('section', { class: 'card' },
     el('h2', {}, 'Storage'),
     statusNode,
-    el('p', { class: 'muted small' }, `Stored on this phone: ${plural(summary.exercises, 'exercise')}, ${plural(summary.templates, 'template')}, ${plural(summary.sessions, 'workout')}.`)
+    el('p', { class: 'muted small' }, `Stored on this phone: ${plural(summary.exercises, 'exercise')}, ${plural(summary.templates, 'template')}, ${plural(summary.sessions, 'workout')}, ${plural(summary.bodyweight, 'weigh-in')}, ${plural(summary.runs, 'run')}.`)
   );
 }
 

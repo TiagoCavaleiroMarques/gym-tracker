@@ -43,9 +43,12 @@ css/styles.css
 js/app.js            (startup, routing between screens)
 js/db.js             (all IndexedDB access, schema version + migrations)
 js/screens/*.js      (one file per screen)
+js/components/*.js   (shared UI pieces: exercise picker, rest timer, charts)
 js/logic/progression.js
 js/logic/stats.js    (PRs, e1RM, volume)
-js/vendor/chart.umd.min.js
+js/logic/history.js, bodyweight.js, runs.js, photos.js
+js/logic/strava.js   (Strava export ZIP → runs), fit.js (FIT reader), zip.js (ZIP read/write, no library)
+js/vendor/chart.umd.min.js   (Chart.js 4.6.3, loaded only when a chart is shown)
 icons/               (192px and 512px PNG icons, including a maskable icon)
 CLAUDE.md            (this file)
 ```
@@ -55,7 +58,7 @@ Keep each file focused and readable. Put a short comment at the top of each file
 ## Data model (IndexedDB object stores)
 
 - `meta`: `{ schemaVersion }`
-- `settings`: `{ defaultRestSec: 90, ... }`
+- `settings`: `{ key: 'app', defaultRestSec: 90, lastBackupAt, weighInDay (0 = Mon … 6 = Sun), lastPhotoBackupAt }`
 - `exercises`: `{ id, name, muscleGroup, equipment ('machine' | 'cable' | 'barbell' | 'dumbbell' | 'bodyweight' | 'other'), notes, defaultIncrementKg, archived }`
 - `templates`: `{ id, name, position, exercises: [ { exerciseId, targetSets, repMin, repMax, incrementKg, restSec } ] }`
 - `sessions`: `{ id, templateId (nullable), templateName (snapshot), startedAt, endedAt, notes, entries: [ { exerciseId, position, sets: [ { weightKg, reps, type: 'working', completedAt } ] } ] }`
@@ -67,10 +70,10 @@ Notes:
 - Editing a template never changes past sessions.
 - Each session entry also stores `target: { sets, repMin, repMax, incrementKg, restSec }`, a snapshot of the plan it was started with (used by progression hints). While a session is in progress an entry may carry `skipped: true`; that flag is dropped when the session is finished, along with sets that were never completed.
 
-Planned stores (added by migrations when their step is built, not yet in the app):
-- `bodyweight`: `{ id, date ('YYYY-MM-DD'), weightKg, notes }`
-- `runs`: `{ id, source ('strava' | 'manual'), externalId (Strava activity id, nullable), startedAt, name, distanceM, durationSec, bestEfforts: { '1000': sec, '5000': sec, '10000': sec } }`
-- `photos`: `{ id, date, blob, mimeType, notes }`. Photos are kept out of the JSON backup and get their own export (see Fixed decisions).
+Added in schemaVersion 2 (IndexedDB version 2):
+- `bodyweight`: `{ id, date ('YYYY-MM-DD'), weightKg (0.1 kg steps), notes, createdAt }`
+- `runs`: `{ id, source ('strava' | 'manual'), externalId (Strava activity id, nullable), startedAt, name, distanceM, durationSec, bestEfforts: { '1000': sec, '5000': sec, '10000': sec }, effortsFrom ('gps' | 'average'), createdAt }`. `average` = no GPS file, so the run's average pace is used (never overstates speed).
+- `photos`: `{ id, date, blob (JPEG, longest side 1600 px), mimeType, notes, createdAt }`. Not in the JSON backup and not touched by JSON import; own backup = ZIP with `photos.json` + `photos/*.jpg` (merge only, never overwrites).
 
 ## v1 features
 
@@ -183,8 +186,15 @@ Keep this short and up to date so any new session knows where we are.
 - Step 3 Live session logging, rest timer, prefill: done (v0.3.0).
   Extra: swap an exercise mid-workout (v0.3.1).
 - 2026-12-16: plan reordered and expanded (body weight, runs, photos). See Build order.
-- Step 4 History: built (v0.4.0). History tab (workouts by month / by exercise), view + edit
+- Step 4 History: done (v0.4.0). History tab (workouts by month / by exercise), view + edit
   past workouts (#/history/<id>), per-exercise history (#/exercise-history/<id>, also from Edit exercise).
-- Step 5 Progression hints: not started. progression.js only does last-session prefill so far.
-- Steps 6–9: not started (Progress tab is a placeholder; stats.js has volume/top set only).
-- Current: app v0.4.0, SW cache gym-v0.4.0, schemaVersion 1.
+- Steps 5–9: built together at Tiago's request (v0.9.0, schemaVersion 2):
+  - 5 Hints: progressionHint() + prefill follows it; hint shown on each exercise card.
+  - 6 Body weight: #/body and Progress → Body. Trend = time-aware exponential smoothing (~10 days).
+    Weekly reminder = "Add to Google Calendar" link (weekly 8:00 on chosen day). Nudges on Workout tab.
+  - 7 Gym stats: Progress → Gym, #/exercise-progress/<id> (charts + records), PR toast while logging,
+    "New records" on summary and past-workout screens. PRs only count once there's earlier history.
+  - 8 Runs: #/runs and Progress → Runs. Strava ZIP import (activities.csv + FIT/GPX/TCX, .gz ok),
+    re-import skips known activity ids. Manual runs. Pace chart.
+  - 9 Photos: #/photos, compare two dates, ZIP photo backup.
+- Current: app v0.9.0, SW cache gym-v0.9.0, schemaVersion 2.

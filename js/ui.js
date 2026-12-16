@@ -126,6 +126,11 @@ export function subHeader(title, onBack) {
     el('h1', {}, title));
 }
 
+// A set as text: "102.5 kg × 8", or "BW × 12" for bodyweight with no extra weight.
+export function setText(s) {
+  return s.weightKg ? `${kg(s.weightKg)} kg × ${s.reps}` : `BW × ${s.reps}`;
+}
+
 // Format kg values: 2.5 → "2.5", 5 → "5".
 export function kg(v) {
   return Number.isInteger(v) ? String(v) : v.toFixed(1);
@@ -140,6 +145,42 @@ export function downloadJSON(obj, filename) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+// Save any Blob (e.g. a ZIP) as a file in the phone's Downloads.
+export function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: filename });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+// A dialog with form fields. `fields` are nodes; `read()` returns { ok, value } or { ok: false, error }.
+// Resolves with the value, or null if cancelled. Extra buttons can return their own values.
+export function formDialog({ title, fields, read, saveLabel = 'Save', extra = [] }) {
+  return new Promise((resolve) => {
+    const root = document.getElementById('modal-root');
+    const error = el('p', { class: 'error', role: 'alert' });
+    const finish = (value) => { overlay.remove(); resolve(value); };
+    const save = () => {
+      const r = read();
+      if (!r.ok) { error.textContent = r.error; return; }
+      finish(r.value);
+    };
+    const dialog = el('form', { class: 'dialog form', role: 'dialog', 'aria-modal': 'true', onsubmit: (e) => { e.preventDefault(); save(); } },
+      el('h2', {}, title),
+      ...fields,
+      error,
+      el('div', { class: 'dialog-actions' },
+        el('button', { type: 'submit', class: 'btn btn-primary' }, saveLabel),
+        extra.map((x) => el('button', { type: 'button', class: `btn btn-${x.style || 'plain'}`, onclick: () => finish(x.value) }, x.label)),
+        el('button', { type: 'button', class: 'btn btn-plain', onclick: () => finish(null) }, 'Cancel')));
+    const overlay = el('div', { class: 'overlay', onclick: (e) => { if (e.target === overlay) finish(null); } }, dialog);
+    root.append(overlay);
+    setTimeout(() => dialog.querySelector('input')?.focus(), 50);
+  });
 }
 
 // ---------- dates ----------

@@ -11,12 +11,13 @@
 
 const DB_NAME = 'gym-tracker';
 // Structural version (which object stores exist). Only bump when adding a new store.
-const IDB_VERSION = 1;
+// 2: added bodyweight, runs, photos.
+const IDB_VERSION = 2;
 
 // Stores that hold user data (exported/imported). Value = the record's key field.
-const DATA_STORES = { settings: 'key', exercises: 'id', templates: 'id', sessions: 'id' };
-// Internal stores (not exported).
-const INTERNAL_STORES = { meta: 'key', snapshots: 'id' };
+const DATA_STORES = { settings: 'key', exercises: 'id', templates: 'id', sessions: 'id', bodyweight: 'id', runs: 'id' };
+// Stores not in the JSON backup: internal ones, and photos (too big; they have their own backup).
+const INTERNAL_STORES = { meta: 'key', snapshots: 'id', photos: 'id' };
 
 const MAX_SNAPSHOTS = 5;
 const BACKUP_APP_ID = 'gym-tracker';
@@ -37,6 +38,16 @@ export const MIGRATIONS = [
       for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
         if (!(k in app)) app[k] = v;
       }
+      return data;
+    },
+  },
+  {
+    to: 2,
+    description: 'Add body weight log and runs',
+    up(data) {
+      // New, empty lists. Nothing existing changes.
+      data.bodyweight = Array.isArray(data.bodyweight) ? data.bodyweight : [];
+      data.runs = Array.isArray(data.runs) ? data.runs : [];
       return data;
     },
   },
@@ -212,7 +223,7 @@ export function snapshotAsBackup(snap) {
 }
 
 function hasAnyData(data) {
-  return ['exercises', 'templates', 'sessions'].some((s) => (data[s] || []).length > 0);
+  return ['exercises', 'templates', 'sessions', 'bodyweight', 'runs'].some((s) => (data[s] || []).length > 0);
 }
 
 // ---------- startup ----------
@@ -259,6 +270,8 @@ export async function dataSummary(data) {
     exercises: (d.exercises || []).length,
     templates: (d.templates || []).length,
     sessions: finished.length,
+    bodyweight: (d.bodyweight || []).length,
+    runs: (d.runs || []).length,
     firstSession: dates[0] || null,
     lastSession: dates[dates.length - 1] || null,
   };
@@ -325,7 +338,7 @@ export async function applyImport(backup, mode) {
     if (curApp && newApp && curApp.lastBackupAt && (!newApp.lastBackupAt || curApp.lastBackupAt > newApp.lastBackupAt)) {
       newApp.lastBackupAt = curApp.lastBackupAt;
     }
-    added = ['exercises', 'templates', 'sessions'].reduce((n, s) => n + result[s].length, 0);
+    added = ['exercises', 'templates', 'sessions', 'bodyweight', 'runs'].reduce((n, s) => n + (result[s] || []).length, 0);
   } else if (mode === 'merge') {
     result = structuredClone(current);
     for (const store of Object.keys(DATA_STORES)) {
