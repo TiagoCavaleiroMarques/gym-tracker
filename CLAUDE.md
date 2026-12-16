@@ -183,7 +183,8 @@ Keep this short and up to date so any new session knows where we are.
 - Step 3 Live session logging, rest timer, prefill: done (v0.3.0).
   Extra: swap an exercise mid-workout (v0.3.1).
 - 2026-12-16: plan reordered and expanded (body weight, runs, photos). See Build order.
-- Step 4 History: in progress.
+- Step 4 History: built (v0.4.0). History tab (workouts by month / by exercise), view + edit
+  past workouts (#/history/<id>), per-exercise history (#/exercise-history/<id>, also from Edit exercise).
 - Step 5 Progression hints: not started. progression.js only does last-session prefill so far.
 - Steps 6–9: not started (Progress tab is a placeholder; stats.js has volume/top set only).
-- Current: app v0.3.1, SW cache gym-v0.3.1, schemaVersion 1.
+- Current: app v0.4.0, SW cache gym-v0.4.0, schemaVersion 1.

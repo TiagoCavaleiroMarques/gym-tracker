@@ -16,13 +16,16 @@ import * as templates from './screens/templates.js';
 import * as templateEdit from './screens/template-edit.js';
 import * as sessionScreen from './screens/session.js';
 import * as summary from './screens/summary.js';
+import * as sessionView from './screens/session-view.js';
+import * as exerciseHistory from './screens/exercise-history.js';
 
 const DEFAULT_ROUTE = 'workout';
 
 // route name → { list screen, detail screen (when an id follows), which tab to highlight }
 const routes = {
   workout: { screen: workout, tab: 'workout' },
-  history: { screen: historyScreen, tab: 'history' },
+  history: { screen: historyScreen, detail: sessionView, tab: 'history' },
+  'exercise-history': { screen: exerciseHistory, tab: 'history' },
   progress: { screen: progress, tab: 'progress' },
   settings: { screen: settings, tab: 'settings' },
   exercises: { screen: exercises, detail: exerciseEdit, tab: 'workout' },
