@@ -43,7 +43,7 @@ export async function render(container) {
   });
 
   const importInput = el('input', {
-    type: 'file', accept: '.zip,application/zip', hidden: true,
+    type: 'file', hidden: true, // no type filter: some Android pickers grey out ZIPs
     onchange: async (e) => {
       const file = e.target.files?.[0];
       e.target.value = '';
