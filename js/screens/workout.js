@@ -1,6 +1,7 @@
 // screens/workout.js — The Workout tab (the app's home screen).
 // If a workout is in progress: offers Resume (or Discard). Otherwise: tap a template to
-// start it, start an empty workout, or edit templates and exercises.
+// start it, start an empty workout, or edit templates and exercises. Also: quick buttons to
+// log a weigh-in or a run, with a nudge when a weigh-in or progress photo is due.
 
 import { getAll } from '../db.js';
 import { el, toast, choiceDialog, formatDateTime } from '../ui.js';
@@ -8,6 +9,29 @@ import { go } from '../nav.js';
 import { sortTemplates, exerciseNamesPreview } from './templates.js';
 import { getActiveSession, startSession, discardSession, countSets } from '../logic/sessions.js';
 import { stopRest } from '../components/rest-timer.js';
+import { logWeighIn } from './body.js';
+import { logRun } from './runs.js';
+import { daysSince, sortByDate, WEIGH_IN_EVERY_DAYS, PHOTO_EVERY_DAYS } from '../logic/bodyweight.js';
+import { listPhotos } from '../logic/photos.js';
+
+// Weigh-in / photo nudges and quick buttons for logging a weigh-in or a run.
+async function bodyAndRuns(rerender) {
+  const [weights, photos] = await Promise.all([getAll('bodyweight'), listPhotos()]);
+  const last = sortByDate(weights).pop();
+  const wDays = last ? daysSince(last.date) : null;
+  const lastPhoto = photos[photos.length - 1];
+  const pDays = lastPhoto ? daysSince(lastPhoto.date) : null;
+  const nudges = [];
+  if (wDays != null && wDays >= WEIGH_IN_EVERY_DAYS) nudges.push(`Weigh-in due (last one ${wDays} days ago).`);
+  if (pDays != null && pDays >= PHOTO_EVERY_DAYS) nudges.push('Progress photo due.');
+  return el('section', { class: 'card body-card' },
+    el('h2', {}, 'Body & runs'),
+    nudges.map((n) => el('p', { class: 'nudge small' }, n)),
+    el('div', { class: 'shortcut-row' },
+      el('button', { class: 'btn btn-plain', onclick: async () => { if (await logWeighIn()) rerender(); } }, 'Log weigh-in'),
+      el('button', { class: 'btn btn-plain', onclick: async () => { if (await logRun()) rerender(); } }, 'Log run')),
+    pDays != null && pDays >= PHOTO_EVERY_DAYS ? el('button', { class: 'btn btn-plain btn-block photo-btn', onclick: () => go('#/photos') }, 'Add progress photo') : null);
+}
 
 export async function render(container) {
   const [templateList, exerciseList, active] = await Promise.all([getAll('templates'), getAll('exercises'), getActiveSession()]);
@@ -53,6 +77,9 @@ export async function render(container) {
     return;
   }
 
+  const rerender = () => { container.replaceChildren(); render(container); };
+  const bodyCard = await bodyAndRuns(rerender);
+
   let starting = false; // guards against a double tap starting two workouts
   const start = async (template) => {
     if (starting) return;
@@ -74,7 +101,8 @@ export async function render(container) {
         onclick: () => go(hasExercises ? '#/templates/new' : '#/exercises/new'),
       }, hasExercises ? 'Create your first template' : 'Add your first exercise')),
     hasExercises ? el('button', { class: 'btn btn-plain btn-block', onclick: () => start(null) }, 'Start empty workout') : '',
-    shortcuts);
+    shortcuts,
+    bodyCard);
     return;
   }
 
@@ -92,5 +120,6 @@ export async function render(container) {
         onclick: () => go('#/templates/' + encodeURIComponent(t.id)),
       }, 'Edit')))),
     el('button', { class: 'btn btn-plain btn-block', onclick: () => start(null) }, 'Start empty workout'),
-    shortcuts);
+    shortcuts,
+    bodyCard);
 }

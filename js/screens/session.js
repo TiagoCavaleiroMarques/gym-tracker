@@ -4,10 +4,11 @@
 // so closing the app or a crash loses nothing. Keeps the screen awake while open.
 
 import { getAll, put, getSettings } from '../db.js';
-import { el, toast, choiceDialog, kg, formatSeconds, formatDate } from '../ui.js';
+import { el, toast, choiceDialog, kg, formatSeconds, formatDate, setText } from '../ui.js';
 import { replace } from '../nav.js';
 import { getActiveSession, finishSession, discardSession, buildEntry, defaultTarget, countSets } from '../logic/sessions.js';
 import { lastPerformance, progressionHint } from '../logic/progression.js';
+import { setPRs, priorSets, prLabel, workingSets } from '../logic/stats.js';
 import { pickExercises } from '../components/exercise-picker.js';
 import { startRest, stopRest } from '../components/rest-timer.js';
 
@@ -63,6 +64,11 @@ export async function render(container) {
   const history = allSessions.filter((s) => s.endedAt && s.id !== session.id);
   const lastCache = new Map();
   const hintCache = new WeakMap();
+  const priorCache = new Map();
+  const priorFor = (exerciseId) => {
+    if (!priorCache.has(exerciseId)) priorCache.set(exerciseId, priorSets(history, exerciseId, session.startedAt));
+    return priorCache.get(exerciseId);
+  };
   const lastFor = (exerciseId) => {
     if (!lastCache.has(exerciseId)) lastCache.set(exerciseId, lastPerformance(history, exerciseId));
     return lastCache.get(exerciseId);
@@ -276,6 +282,20 @@ export async function render(container) {
     save();
     startRest(entry.target?.restSec ?? settings.defaultRestSec);
     draw({ scroll: true });
+    celebratePR(entry, set);
+  }
+
+  // A quick, subtle toast when a set beats your records (compared to past workouts and
+  // earlier sets today).
+  function celebratePR(entry, set) {
+    const earlierToday = session.entries
+      .filter((e) => e.exerciseId === entry.exerciseId)
+      .flatMap((e) => workingSets(e))
+      .filter((s) => s !== set);
+    const kinds = setPRs(set, [...priorFor(entry.exerciseId), ...earlierToday]);
+    if (!kinds.length) return;
+    try { navigator.vibrate?.([40, 60, 40]); } catch { /* ignore */ }
+    toast(`🏆 New PR — ${kinds.map(prLabel).join(', ')}: ${setText(set)}`, { duration: 3500 });
   }
 
   function uncompleteSet(entry, set) {

@@ -5,13 +5,13 @@
 import { get, getAll, put, remove, getSettings } from '../db.js';
 import { el, toast, choiceDialog, subHeader, kg, plural, formatDateTime } from '../ui.js';
 import { back, go, refresh } from '../nav.js';
-import { workingSets, entryVolume, sessionVolume, sessionSetCount } from '../logic/stats.js';
+import { workingSets, entryVolume, sessionVolume, sessionSetCount, sessionPRs } from '../logic/stats.js';
 import { lastPerformance, prefillSets } from '../logic/progression.js';
 import { defaultTarget } from '../logic/sessions.js';
 import { tidyEditedSession, incompleteSets } from '../logic/history.js';
 import { pickExercises } from '../components/exercise-picker.js';
 import { formatDuration } from './session.js';
-import { formatVolume } from './summary.js';
+import { formatVolume, prCard } from './summary.js';
 
 const MAX_WEIGHT = 1000;
 const MAX_REPS = 100;
@@ -37,7 +37,7 @@ function toLocalInput(iso) {
 }
 
 export async function render(container, [id]) {
-  const [loaded, exerciseList, settings] = await Promise.all([get('sessions', id), getAll('exercises'), getSettings()]);
+  const [loaded, exerciseList, settings, allSessions] = await Promise.all([get('sessions', id), getAll('exercises'), getSettings(), getAll('sessions')]);
   const exercises = new Map(exerciseList.map((e) => [e.id, e]));
   const leave = () => back('#/history');
 
@@ -74,6 +74,7 @@ export async function render(container, [id]) {
         stat('Exercises', String(session.entries.length)),
         stat('Sets', String(sessionSetCount(session))),
         stat('Volume', formatVolume(sessionVolume(session)))),
+      prCard(sessionPRs(session, allSessions), exercises),
       session.notes ? el('div', { class: 'card' }, el('div', { class: 'muted small' }, 'Notes'), el('p', { class: 'pre-wrap' }, session.notes)) : null,
       el('div', { class: 'list' }, session.entries.map((entry) => {
         const sets = workingSets(entry);

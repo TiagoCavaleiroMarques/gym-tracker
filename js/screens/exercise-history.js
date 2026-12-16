@@ -24,6 +24,7 @@ export async function render(container, [exerciseId]) {
 
   container.append(
     el('p', { class: 'muted' }, `${plural(rows.length, 'workout')} · first ${formatDate(rows[rows.length - 1].session.startedAt)}`),
+    el('button', { class: 'btn btn-plain btn-block history-link', onclick: () => go('#/exercise-progress/' + encodeURIComponent(exerciseId)) }, 'Charts and records'),
     el('div', { class: 'list' }, rows.map(({ session, entry, sets }) => {
       const top = topSet(sets);
       return el('button', {
