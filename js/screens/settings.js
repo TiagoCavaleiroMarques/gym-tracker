@@ -32,7 +32,7 @@ export async function render(container) {
     restSection(settings),
     await storageSection(summary),
     snapshotSection(snapshots),
-    el('p', { class: 'muted small center' }, `Gym Tracker ${APP_VERSION} · data format v${SCHEMA_VERSION}`)
+    el('p', { class: 'muted small center' }, `Ascent ${APP_VERSION} · data format v${SCHEMA_VERSION}`)
   );
 }
 

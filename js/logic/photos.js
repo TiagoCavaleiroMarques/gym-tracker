@@ -56,10 +56,10 @@ export async function exportPhotos() {
 export async function readPhotoBackup(file) {
   const entries = await listZip(file);
   const m = entries.find((e) => e.name === 'photos.json');
-  if (!m) throw new Error('This isn’t a Gym Tracker photo backup (no photos.json inside).');
+  if (!m) throw new Error('This isn’t an Ascent photo backup (no photos.json inside).');
   let manifest;
   try { manifest = JSON.parse(new TextDecoder().decode(await readZipEntry(file, m))); } catch { throw new Error('The photo list in this backup is damaged.'); }
-  if (manifest?.app !== PHOTO_BACKUP_APP || !Array.isArray(manifest.photos)) throw new Error('This isn’t a Gym Tracker photo backup.');
+  if (manifest?.app !== PHOTO_BACKUP_APP || !Array.isArray(manifest.photos)) throw new Error('This isn’t an Ascent photo backup.');
   const existing = new Set((await getAll('photos')).map((p) => p.id));
   const byName = new Map(entries.map((e) => [e.name, e]));
   const usable = manifest.photos.filter((p) => p && typeof p.id === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && byName.has(p.file));

@@ -1,4 +1,4 @@
-// db.js — All IndexedDB access for Gym Tracker.
+// db.js — All IndexedDB access for Ascent (formerly Gym Tracker).
 // Owns the data schema version and the ordered list of migrations, keeps automatic
 // safety snapshots before migrations and imports, and handles full export/import.
 //
@@ -286,10 +286,10 @@ export async function parseBackup(text) {
   try {
     obj = JSON.parse(text);
   } catch {
-    return { ok: false, error: "This file isn't valid JSON, so it can't be a Gym Tracker backup." };
+    return { ok: false, error: "This file isn't valid JSON, so it can't be an Ascent backup." };
   }
   if (!obj || typeof obj !== 'object' || obj.app !== BACKUP_APP_ID) {
-    return { ok: false, error: "This file isn't a Gym Tracker backup." };
+    return { ok: false, error: "This file isn't an Ascent backup." };
   }
   const v = obj.schemaVersion;
   if (!Number.isInteger(v) || v < 1) {
