@@ -51,6 +51,15 @@ export const MIGRATIONS = [
       return data;
     },
   },
+  {
+    to: 3,
+    description: 'Add running records entered by hand',
+    up(data) {
+      // settings.runRecords: { '1000' | '5000' | '10000': { sec, date } }. Nothing existing changes.
+      for (const s of data.settings) if (s.key === 'app' && !s.runRecords) s.runRecords = {};
+      return data;
+    },
+  },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].to;
@@ -350,6 +359,10 @@ export async function applyImport(backup, mode) {
         }
       }
     }
+    // Running records typed in by hand live in settings: add the distances missing here.
+    const curApp = result.settings.find((s) => s.key === 'app');
+    const newApp = incoming.settings.find((s) => s.key === 'app');
+    if (curApp && newApp?.runRecords) curApp.runRecords = { ...newApp.runRecords, ...curApp.runRecords };
   } else {
     throw new Error('Unknown import mode');
   }

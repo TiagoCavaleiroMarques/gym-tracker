@@ -3,9 +3,11 @@
 // compact rows (tap to open, tap the circle to tick). Every change is saved immediately,
 // so closing the app or a crash loses nothing. Keeps the screen awake while open.
 
-import { getAll, put, getSettings } from '../db.js';
-import { el, toast, choiceDialog, kg, formatSeconds, formatDate, setText } from '../ui.js';
+import { getAll, get, put, putMany, getSettings } from '../db.js';
+import { el, toast, choiceDialog, formDialog, stepper, field, kg, formatSeconds, formatDate, setText } from '../ui.js';
 import { replace } from '../nav.js';
+import { LIMITS } from '../constants.js';
+import { patchRows } from '../logic/templates.js';
 import { getActiveSession, finishSession, discardSession, buildEntry, defaultTarget, countSets } from '../logic/sessions.js';
 import { lastPerformance, progressionHint } from '../logic/progression.js';
 import { setPRs, priorSets, prLabel, workingSets } from '../logic/stats.js';
@@ -189,6 +191,7 @@ export async function render(container) {
 
     return el('section', { class: 'entry-card' }, head,
       hintLine,
+      ex?.notes ? el('div', { class: 'entry-notes pre-wrap' }, ex.notes) : null,
       lastLine,
       el('div', { class: 'sets' }, entry.sets.map((set, si) =>
         current && current.set === set ? openSetRow(entry, set, si) : compactSetRow(entry, set, si))),
@@ -353,15 +356,18 @@ export async function render(container) {
     const choice = await choiceDialog({
       title: name,
       choices: [
+        exercises.has(entry.exerciseId) ? { label: 'Notes, weight increment & rest', value: 'edit', style: 'plain' } : null,
         { label: 'Swap for another exercise', value: 'swap', style: 'plain' },
         entry.skipped
           ? { label: 'Unskip exercise', value: 'unskip', style: 'plain' }
           : { label: 'Skip exercise', value: 'skip', style: 'plain' },
         { label: 'Remove from this workout', value: 'remove', style: 'danger' },
         { label: 'Cancel', value: null, style: 'plain' },
-      ],
+      ].filter(Boolean),
     });
-    if (choice === 'swap') {
+    if (choice === 'edit') {
+      await editExercise(entry, name);
+    } else if (choice === 'swap') {
       await swapExercise(entry, name);
     } else if (choice === 'skip') {
       entry.skipped = true;
@@ -385,6 +391,71 @@ export async function render(container) {
         onAction: () => { session.entries.splice(Math.min(i, session.entries.length), 0, entry); save(); draw(); },
       });
     }
+  }
+
+  // Edit the exercise's notes, weight increment and rest without leaving the workout. Saved to
+  // this workout, the exercise itself, and the templates that use it:
+  //   increment → every template where this exercise still had the old increment
+  //   rest      → only the template this workout was started from
+  async function editExercise(entry, name) {
+    const target = entry.target || defaultTarget(exercises.get(entry.exerciseId), settings);
+    const oldIncrement = target.incrementKg || exercises.get(entry.exerciseId).defaultIncrementKg || 2.5;
+    const oldRest = target.restSec ?? settings.defaultRestSec;
+    const template = session.templateId ? await get('templates', session.templateId) : null;
+    const inTemplate = !!template?.exercises?.some((r) => r.exerciseId === entry.exerciseId);
+
+    const notes = el('textarea', { class: 'input', rows: '3', maxlength: '500', 'aria-label': 'Notes', placeholder: 'Setup tips, cues, seat height…' });
+    notes.value = exercises.get(entry.exerciseId).notes || '';
+    const increment = stepper({ label: 'increment', value: oldIncrement, ...LIMITS.incrementKg, format: (v) => `${kg(v)} kg` });
+    const rest = stepper({ label: 'rest', value: oldRest, ...LIMITS.restSec, format: formatSeconds });
+
+    const value = await formDialog({
+      title: name,
+      fields: [
+        field('Notes', notes, 'Shown on this exercise in every workout.'),
+        field('Weight increment', increment.node, 'How much weight to add when it’s time to progress.'),
+        field('Rest', rest.node, inTemplate ? `Also saved in “${template.name}” for next time.` : 'For this workout only.'),
+      ],
+      read: () => ({ ok: true, value: { notes: notes.value.trim(), incrementKg: increment.value, restSec: rest.value } }),
+    });
+    if (!value) return;
+
+    const newIncrement = value.incrementKg !== oldIncrement;
+    const newRest = value.restSec !== oldRest;
+    const latest = await get('exercises', entry.exerciseId);
+    const updated = { ...latest, notes: value.notes, ...(newIncrement ? { defaultIncrementKg: value.incrementKg } : {}) };
+    await put('exercises', updated);
+    exercises.set(updated.id, updated);
+
+    if (newIncrement || newRest) {
+      const changed = patchRows(await getAll('templates'), (row, t) => {
+        if (row.exerciseId !== entry.exerciseId) return null;
+        return {
+          ...(newIncrement && row.incrementKg === oldIncrement ? { incrementKg: value.incrementKg } : {}),
+          ...(newRest && t.id === session.templateId ? { restSec: value.restSec } : {}),
+        };
+      });
+      await putMany('templates', changed);
+
+      const newTarget = { ...target, incrementKg: value.incrementKg, restSec: value.restSec };
+      // Not started yet: suggested weights you haven't touched follow the new increment.
+      if (newIncrement && !entry.sets.some((s) => s.completedAt)) {
+        const count = entry.sets.length;
+        const was = buildEntry(updated, { ...target, incrementKg: oldIncrement }, history, count).sets;
+        const now = buildEntry(updated, newTarget, history, count).sets;
+        entry.sets.forEach((s, i) => {
+          if (edited.has(s) || s.weightKg !== was[i].weightKg || s.reps !== was[i].reps) return;
+          s.weightKg = now[i].weightKg;
+          s.reps = now[i].reps;
+          rememberPrefill(s);
+        });
+      }
+      entry.target = newTarget;
+      hintCache.delete(entry);
+    }
+    save();
+    draw();
+    toast('Exercise saved');
   }
 
   // Swap an exercise for another one, for this workout only (the template isn't changed).

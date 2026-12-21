@@ -2,7 +2,7 @@
 // default rest time, storage protection status, automatic safety copies, and app version.
 
 import {
-  getSettings, updateSettings, exportData, parseBackup, applyImport, dataSummary,
+  getAll, putMany, getSettings, updateSettings, exportData, parseBackup, applyImport, dataSummary,
   listSnapshots, snapshotAsBackup, SCHEMA_VERSION,
 } from '../db.js';
 import {
@@ -10,7 +10,8 @@ import {
   formatDate, formatDateTime, daysAgo, formatSeconds, plural,
 } from '../ui.js';
 import { APP_VERSION } from '../version.js';
-import { go } from '../nav.js';
+import { go, refresh } from '../nav.js';
+import { patchRows, rowsWithRest, isIn } from '../logic/templates.js';
 
 const BACKUP_NUDGE_DAYS = 14;
 const REST_STEP = 15;
@@ -22,14 +23,14 @@ let rerender = null;
 export async function render(container) {
   rerender = () => { container.replaceChildren(); render(container); };
 
-  const [settings, summary, snapshots] = await Promise.all([getSettings(), dataSummary(), listSnapshots()]);
+  const [settings, summary, snapshots, templates] = await Promise.all([getSettings(), dataSummary(), listSnapshots(), getAll('templates')]);
   const hasData = summary.exercises + summary.templates + summary.sessions > 0;
 
   container.append(
     el('header', { class: 'screen-header' }, el('h1', {}, 'Settings')),
     librarySection(),
     backupSection(settings, hasData),
-    restSection(settings),
+    restSection(settings, templates),
     await storageSection(summary),
     snapshotSection(snapshots),
     el('p', { class: 'muted small center' }, `Ascent ${APP_VERSION} · data format v${SCHEMA_VERSION}`)
@@ -147,25 +148,74 @@ async function onFileChosen(e) {
 
 // ---------- Default rest time ----------
 
-function restSection(settings) {
+function restSection(settings, templates) {
   let value = settings.defaultRestSec;
+  // Exercises on the default when this screen opened. They follow every change made here;
+  // exercises you gave a rest time of their own are left alone, even if the default passes it.
+  const followers = rowsWithRest(templates, value);
   const display = el('span', { class: 'stepper-value' }, formatSeconds(value));
-  let saveTimer;
+  const others = el('div', {});
+
+  let saving = Promise.resolve();
+  const queue = (work) => {
+    saving = saving.then(work).catch((err) => { console.error(err); toast('Couldn’t save — ' + (err.message || err)); });
+    return saving;
+  };
 
   const change = (delta) => {
     value = Math.min(REST_MAX, Math.max(REST_MIN, value + delta));
     display.textContent = formatSeconds(value);
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => updateSettings({ defaultRestSec: value }), 300);
+    const restSec = value;
+    queue(async () => {
+      await putMany('templates', patchRows(await getAll('templates'), (row, t) => (isIn(followers, t, row) ? { restSec } : null)));
+      await updateSettings({ defaultRestSec: restSec });
+      await drawOthers();
+    });
   };
+
+  // How many exercises have a different rest time, with a button to bring them all in line.
+  async function drawOthers() {
+    const now = await getAll('templates');
+    const total = now.reduce((n, t) => n + (t.exercises || []).length, 0);
+    const different = total - rowsWithRest(now, value).size;
+    others.replaceChildren(...(different ? [
+      el('p', { class: 'small' }, `${different} of ${plural(total, 'exercise')} in your templates ${different === 1 ? 'has' : 'have'} a different rest time.`),
+      el('button', { class: 'btn btn-plain btn-block', onclick: setAll }, `Use ${formatSeconds(value)} for all exercises`),
+    ] : []));
+  }
+
+  function setAll() {
+    const restSec = value;
+    queue(async () => {
+      const before = await getAll('templates');
+      const changed = patchRows(before, () => ({ restSec }));
+      await putMany('templates', changed);
+      rerender?.();
+      toast(`All exercises now rest ${formatSeconds(restSec)}`, {
+        actionLabel: 'Undo',
+        onAction: async () => {
+          const old = new Map(before.flatMap((t) => (t.exercises || []).map((r) => [`${t.id}|${r.exerciseId}`, r.restSec])));
+          await putMany('templates', patchRows(await getAll('templates'), (row, t) => {
+            const key = `${t.id}|${row.exerciseId}`;
+            return old.has(key) ? { restSec: old.get(key) } : null;
+          }));
+          refresh();
+        },
+      });
+    });
+  }
+
+  drawOthers();
 
   return el('section', { class: 'card' },
     el('h2', {}, 'Default rest time'),
-    el('p', { class: 'muted small' }, 'Used when an exercise has no rest time of its own.'),
+    el('p', { class: 'muted small' }, 'Used for new exercises and for every template exercise still on the default. Applies from your next workout.'),
     el('div', { class: 'stepper' },
       el('button', { class: 'btn btn-step', 'aria-label': 'Less rest', onclick: () => change(-REST_STEP) }, '−15s'),
       display,
-      el('button', { class: 'btn btn-step', 'aria-label': 'More rest', onclick: () => change(REST_STEP) }, '+15s'))
+      el('button', { class: 'btn btn-step', 'aria-label': 'More rest', onclick: () => change(REST_STEP) }, '+15s')),
+    others,
+    el('p', { class: 'muted small' }, 'To give one exercise its own rest time: during a workout tap ⋯ on the exercise, or open its template and tap the exercise.')
   );
 }
 

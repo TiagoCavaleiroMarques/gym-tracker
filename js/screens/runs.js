@@ -1,11 +1,11 @@
 // screens/runs.js — Running (#/runs, and the Runs part of the Progress tab): 1K / 5K / 10K
-// records, a pace chart, the list of runs, adding a run by hand, and importing Strava's
-// "Download your account" ZIP. Also exports logRun() for the Workout tab.
+// records (tap one to enter or correct it by hand), a pace chart, the list of runs, adding a
+// run by hand, and importing Strava's "Download your account" ZIP. Also exports logRun() for the Workout tab.
 
-import { getAll, put, remove, newId } from '../db.js';
-import { el, toast, chips, subHeader, formDialog, field, messageDialog, formatDate, plural } from '../ui.js';
+import { getAll, put, remove, newId, getSettings, updateSettings } from '../db.js';
+import { el, toast, chips, subHeader, formDialog, field, messageDialog, formatDate, localDateStamp, plural } from '../ui.js';
 import { back } from '../nav.js';
-import { DISTANCES, runPRs, newRunPRs, effortsFromTotals, formatTime, formatPace, formatKm, paceOf, parseDuration } from '../logic/runs.js';
+import { DISTANCES, runPRs, newRunPRs, isAverageEffort, effortsFromTotals, formatTime, formatPace, formatKm, paceOf, parseDuration } from '../logic/runs.js';
 import { importStravaZip } from '../logic/strava.js';
 import { timeChart, inRange, CHART_COLORS } from '../components/chart.js';
 import { RANGES } from './exercise-progress.js';
@@ -27,15 +27,24 @@ export async function logRun(existing = null) {
   const when = el('input', { class: 'input', type: 'datetime-local', value: toLocalInput(existing?.startedAt || new Date().toISOString()) });
   const dist = el('input', { class: 'input', type: 'text', inputmode: 'decimal', placeholder: 'e.g. 5.0', value: existing ? String(Math.round(existing.distanceM) / 1000) : '' });
   const time = el('input', { class: 'input', type: 'text', inputmode: 'numeric', placeholder: 'e.g. 24:30 or 1:02:15', value: existing ? formatTime(existing.durationSec) : '' });
-  const gps = existing?.effortsFrom === 'gps';
+  // Fastest stretches: filled in when they came from GPS or were typed in; empty = average pace.
+  const splits = DISTANCES.map((d) => {
+    const old = existing?.bestEfforts?.[d.key];
+    const known = old && !isAverageEffort(existing, d.key) ? old : null;
+    return { ...d, known, input: el('input', {
+      class: 'input', type: 'text', inputmode: 'numeric', 'aria-label': `Fastest ${d.label}`, placeholder: 'auto', value: known ? formatTime(known) : '',
+    }) };
+  });
   const value = await formDialog({
     title: existing ? 'Edit run' : 'Add run',
     fields: [
       field('Distance (km)', dist),
       field('Time', time, 'Minutes:seconds, or hours:minutes:seconds.'),
+      field('Fastest stretches (optional)',
+        el('div', { class: 'split-row' }, splits.map((s) => el('label', { class: 'split' }, el('span', { class: 'muted small' }, s.label), s.input))),
+        'Your quickest 1K, 5K or 10K inside this run. Empty = average pace.'),
       field('When', when),
       field('Name', name),
-      gps ? el('p', { class: 'muted small' }, 'Changing distance or time replaces the GPS-based splits with the run’s average pace.') : null,
     ],
     extra: existing ? [{ label: 'Delete run', value: 'delete', style: 'danger' }] : [],
     read: () => {
@@ -45,7 +54,28 @@ export async function logRun(existing = null) {
       if (!sec) return { ok: false, error: 'Enter the time, e.g. 24:30.' };
       const d = new Date(when.value);
       if (Number.isNaN(d.getTime())) return { ok: false, error: 'Pick when you ran.' };
-      return { ok: true, value: { distanceM: Math.round(km * 1000), durationSec: sec, startedAt: d.toISOString(), name: name.value.trim() || 'Run' } };
+      const distanceM = Math.round(km * 1000);
+      const sameTotals = existing && existing.distanceM === distanceM && existing.durationSec === sec;
+      const typed = {};
+      let splitsChanged = false;
+      for (const s of splits) {
+        const text = s.input.value.trim();
+        const t = text ? parseDuration(text) : null;
+        if (text && !t) return { ok: false, error: `Check the ${s.label} time, e.g. 24:30.` };
+        if (t !== s.known) splitsChanged = true;
+        if (!t) continue;
+        if (!sameTotals || t !== s.known) {
+          if (distanceM < s.m) return { ok: false, error: `This run is shorter than ${s.label}. Clear its ${s.label} time.` };
+          if (t > sec) return { ok: false, error: `The ${s.label} time is longer than the whole run.` };
+        }
+        typed[s.key] = t;
+      }
+      const value = { distanceM, durationSec: sec, startedAt: d.toISOString(), name: name.value.trim() || 'Run' };
+      if (!sameTotals || splitsChanged) {
+        value.bestEfforts = { ...effortsFromTotals(distanceM, sec), ...typed };
+        value.effortsFrom = !Object.keys(typed).length ? 'average' : (!splitsChanged && existing?.effortsFrom === 'gps' ? 'gps' : 'manual');
+      }
+      return { ok: true, value };
     },
   });
   if (!value) return null;
@@ -54,21 +84,58 @@ export async function logRun(existing = null) {
     toast('Run deleted', { actionLabel: 'Undo', onAction: async () => { await put('runs', existing); changed(); } });
     return 'deleted';
   }
-  let run;
-  if (existing) {
-    run = { ...existing, ...value };
-    const sameTotals = existing.distanceM === value.distanceM && existing.durationSec === value.durationSec;
-    if (!sameTotals || existing.effortsFrom !== 'gps') {
-      run.bestEfforts = effortsFromTotals(run.distanceM, run.durationSec);
-      run.effortsFrom = 'average';
-    }
-  } else {
-    run = { id: newId(), source: 'manual', externalId: null, ...value, bestEfforts: effortsFromTotals(value.distanceM, value.durationSec), effortsFrom: 'average', createdAt: new Date().toISOString() };
-  }
+  const run = existing
+    ? { ...existing, ...value }
+    : { id: newId(), source: 'manual', externalId: null, ...value, createdAt: new Date().toISOString() };
   await put('runs', run);
-  const prs = newRunPRs(run, await getAll('runs'));
+  const prs = newRunPRs(run, await getAll('runs'), (await getSettings()).runRecords);
   toast(prs.length ? `🏆 New PR: ${prs.join(', ')}` : existing ? 'Run saved' : 'Run added');
   return run;
+}
+
+// Dialog to enter or correct one record by hand. Resolves true if something changed.
+async function editRecord({ key, label }, pr) {
+  const typed = (await getSettings()).runRecords?.[key];
+  const time = el('input', { class: 'input big-text', type: 'text', inputmode: 'numeric', placeholder: 'e.g. 24:30', value: pr ? formatTime(pr.sec) : '' });
+  const date = el('input', { class: 'input', type: 'date', max: localDateStamp(), value: localDateStamp(pr ? new Date(pr.date) : new Date()) });
+  const value = await formDialog({
+    title: `${label} record`,
+    fields: [
+      field('Time', time, 'Minutes:seconds, or hours:minutes:seconds.'),
+      field('Date', date),
+      el('p', { class: 'muted small' }, 'Counts as your best up to that day. A faster run after it takes over by itself.'),
+    ],
+    extra: [
+      pr?.run ? { label: 'Open the run it came from', value: 'run' } : null,
+      typed ? { label: 'Remove, use my runs instead', value: 'clear', style: 'danger' } : null,
+    ].filter(Boolean),
+    read: () => {
+      const sec = parseDuration(time.value);
+      if (!sec) return { ok: false, error: 'Enter the time, e.g. 24:30.' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date.value) || date.value > localDateStamp()) return { ok: false, error: 'Pick the date (today or earlier).' };
+      return { ok: true, value: { sec, date: date.value } };
+    },
+  });
+  if (!value) return false;
+  if (value === 'run') return !!(await logRun(pr.run));
+
+  const write = async (record) => {
+    const runRecords = { ...(await getSettings()).runRecords };
+    if (record) runRecords[key] = record;
+    else delete runRecords[key];
+    await updateSettings({ runRecords });
+    return runRecords;
+  };
+  if (value === 'clear') {
+    await write(null);
+    toast(`${label} record removed`, { actionLabel: 'Undo', onAction: async () => { await write(typed); changed(); } });
+    return true;
+  }
+  const current = runPRs(await getAll('runs'), await write(value))[key];
+  toast(current.run
+    ? `Saved, but your run on ${formatDate(current.date)} is faster (${formatTime(current.sec)})`
+    : `${label} record saved`);
+  return true;
 }
 
 async function onImportFile(file, onDone) {
@@ -110,22 +177,27 @@ export async function section(container) {
     cleanup();
     charts = [];
     const runs = (await getAll('runs')).sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-    const prs = runPRs(runs);
+    const prs = runPRs(runs, (await getSettings()).runRecords);
     const nodes = [];
 
     // --- records ---
     nodes.push(el('section', { class: 'card' },
       el('h2', {}, '🏆 Running records'),
-      el('div', { class: 'run-prs' }, DISTANCES.map(({ key, label, m }) => {
+      el('div', { class: 'run-prs' }, DISTANCES.map((distance) => {
+        const { key, label, m } = distance;
         const pr = prs[key];
-        return el('div', { class: 'run-pr' },
-          el('div', { class: 'run-pr-label' }, label),
-          el('div', { class: 'pr-value' }, pr ? formatTime(pr.sec) : '—'),
-          pr ? el('div', { class: 'muted small' }, formatPace(pr.sec / (m / 1000))) : null,
-          pr ? el('div', { class: 'muted small' }, formatDate(pr.run.startedAt)) : null,
-          pr && pr.run.effortsFrom !== 'gps' ? el('div', { class: 'muted small' }, '≈ avg pace') : null);
+        return el('button', {
+          class: 'run-pr', 'aria-label': `${label} record: ${pr ? formatTime(pr.sec) : 'none'}. Tap to edit`,
+          onclick: async () => { if (await editRecord(distance, pr)) draw(); },
+        },
+        el('div', { class: 'run-pr-label' }, label),
+        el('div', { class: 'pr-value' }, pr ? formatTime(pr.sec) : '—'),
+        pr ? el('div', { class: 'muted small' }, formatPace(pr.sec / (m / 1000))) : el('div', { class: 'muted small' }, 'Tap to add'),
+        pr ? el('div', { class: 'muted small' }, formatDate(pr.date)) : null,
+        pr?.run && isAverageEffort(pr.run, key) ? el('div', { class: 'muted small' }, '≈ avg pace') : null,
+        pr && !pr.run ? el('div', { class: 'muted small' }, 'by hand') : null);
       })),
-      el('p', { class: 'muted small' }, 'Fastest stretch of each distance, also inside longer runs (from the GPS track). “≈ avg pace” means the run had no GPS file, so its average pace is used.')));
+      el('p', { class: 'muted small' }, 'Tap a record to enter or correct it. Otherwise it’s the fastest stretch in your runs; “≈ avg pace” means the run had no GPS file, so its average pace is used.')));
 
     nodes.push(el('div', { class: 'shortcut-row' },
       el('button', { class: 'btn btn-primary', onclick: async () => { if (await logRun()) draw(); } }, '+ Add run'),

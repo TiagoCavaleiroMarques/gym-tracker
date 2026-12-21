@@ -299,6 +299,12 @@ textarea.input { resize: vertical; }
 
 /* ---------- workout tab ---------- */
 
+.last-workout {
+  display: block; width: 100%; min-height: var(--tap); padding: 8px 0 0; text-align: left;
+  border: 0; background: transparent; color: var(--muted); font-size: 0.95rem; cursor: pointer;
+}
+.last-workout strong { color: var(--text); }
+
 .template-row { display: flex; gap: 8px; align-items: stretch; }
 .template-row .template-item { flex: 1; }
 .edit-template { flex: none; min-width: 64px; padding: 0 12px; border-radius: var(--radius); }
@@ -333,6 +339,8 @@ textarea.input { resize: vertical; }
 .entry-head { display: flex; align-items: center; gap: 4px; }
 .entry-title { flex: 1; min-width: 0; padding: 8px 0; }
 .last-time { font-size: 0.85rem; color: var(--muted); padding: 2px 0 10px; }
+
+.entry-notes { font-size: 0.9rem; padding: 6px 10px; margin: 2px 0 6px; border-left: 3px solid var(--border); overflow-wrap: anywhere; }
 
 .sets { display: flex; flex-direction: column; gap: 6px; }
 .set-row { display: flex; align-items: center; gap: 8px; }
@@ -463,11 +471,15 @@ body:has(.rest-bar:not([hidden])) .action-bar { bottom: calc(var(--tabbar-h) + v
 .stat-grid-tight { margin-bottom: 10px; }
 .big-text { font-size: 1.6rem; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .list-item-compact { min-height: 56px; }
-.reminder-btn, .photo-btn { margin-top: 12px; }
+.photo-btn { margin-top: 12px; }
 .body-card { margin-top: 16px; }
 .shortcut-row + .body-card { margin-top: 16px; }
 .run-prs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 6px; }
-.run-pr { background: var(--surface-2); border-radius: 12px; padding: 10px; text-align: center; }
+.run-pr { background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 6px; text-align: center; cursor: pointer; }
+.run-pr:active { background: var(--border); }
+.split-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.split { display: flex; flex-direction: column; gap: 4px; text-align: center; }
+.split .input { text-align: center; padding: 10px 6px; }
 .run-pr-label { font-weight: 800; color: var(--accent); }
 .run-pr .pr-value { font-size: 1.15rem; }
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

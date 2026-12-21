@@ -1,6 +1,8 @@
 // logic/runs.js — Pure running maths: best efforts (fastest 1K / 5K / 10K, also inside a
 // longer run), formatting times and paces, and PRs across all runs.
 
+import { localDateStamp } from '../ui.js';
+
 export const DISTANCES = [
   { key: '1000', m: 1000, label: '1K' },
   { key: '5000', m: 5000, label: '5K' },
@@ -42,24 +44,39 @@ export function effortsFromTotals(distanceM, durationSec) {
   return out;
 }
 
-// Best time for each distance across runs: { '5000': { sec, run } }.
-export function runPRs(runs) {
+// Current record for each distance: { '5000': { sec, date, run } }  (run = null when typed in by hand).
+// manual = records you typed in: { '5000': { sec, date: 'YYYY-MM-DD' } }. A typed-in record means
+// "this was my best up to that day", so it replaces runs up to and including that date (which also
+// fixes a wrong GPS time), and any faster run after it takes over automatically.
+export function runPRs(runs, manual = {}) {
   const out = {};
-  for (const run of runs) {
-    for (const { key } of DISTANCES) {
+  for (const { key } of DISTANCES) {
+    const typed = manual[key];
+    if (typed) out[key] = { sec: typed.sec, date: typed.date + 'T12:00:00', run: null };
+    for (const run of runs) {
       const sec = run.bestEfforts?.[key];
-      if (!sec) continue;
-      if (!out[key] || sec < out[key].sec) out[key] = { sec, run };
+      if (!sec || (typed && localDateStamp(new Date(run.startedAt)) <= typed.date)) continue;
+      if (!out[key] || sec < out[key].sec) out[key] = { sec, date: run.startedAt, run };
     }
   }
   return out;
 }
 
-// Which distances does `run` set a new record for, compared with the other runs before it?
-export function newRunPRs(run, runs) {
-  const before = runs.filter((r) => r.id !== run.id && r.startedAt < run.startedAt);
-  const prs = runPRs(before);
-  return DISTANCES.filter(({ key }) => run.bestEfforts?.[key] && (!prs[key] || run.bestEfforts[key] < prs[key].sec)).map((d) => d.label);
+// Which distances does `run` set a new record for, compared with the records before it?
+export function newRunPRs(run, runs, manual = {}) {
+  const day = localDateStamp(new Date(run.startedAt));
+  const prs = runPRs(runs.filter((r) => r.id !== run.id && r.startedAt < run.startedAt), manual);
+  return DISTANCES.filter(({ key }) => {
+    const sec = run.bestEfforts?.[key];
+    if (!sec || (manual[key] && day <= manual[key].date)) return false;
+    return !prs[key] || sec < prs[key].sec;
+  }).map((d) => d.label);
+}
+
+// Is this run's time for a distance just its average pace (not GPS, not typed in)?
+export function isAverageEffort(run, key) {
+  if (run.effortsFrom === 'gps') return false;
+  return run.effortsFrom !== 'manual' || run.bestEfforts[key] === effortsFromTotals(run.distanceM, run.durationSec)[key];
 }
 
 // 1:23:45 or 23:45

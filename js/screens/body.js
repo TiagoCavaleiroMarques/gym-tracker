@@ -1,8 +1,8 @@
 // screens/body.js — Body weight and progress photos (#/body, and the Body part of the Progress
-// tab): log a weigh-in, see the readings with a smoothed trend line, set up the weekly reminder
-// in Google Calendar, and jump to progress photos. Also exports logWeighIn() for the Workout tab.
+// tab): log a weigh-in, see the readings with a smoothed trend line,
+// and jump to progress photos. Also exports logWeighIn() for the Workout tab.
 
-import { getAll, put, remove, newId, getSettings, updateSettings } from '../db.js';
+import { getAll, put, remove, newId } from '../db.js';
 import { el, toast, chips, subHeader, formDialog, field, formatDate, localDateStamp, plural } from '../ui.js';
 import { back, go } from '../nav.js';
 import { withTrend, trendChange, daysSince, parseBodyweight, sortByDate, dateToMs, WEIGH_IN_EVERY_DAYS, PHOTO_EVERY_DAYS } from '../logic/bodyweight.js';
@@ -10,7 +10,6 @@ import { listPhotos } from '../logic/photos.js';
 import { timeChart, inRange, CHART_COLORS } from '../components/chart.js';
 import { RANGES } from './exercise-progress.js';
 
-const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 let range = 91;
 
 const fmtKg = (v) => `${(Math.round(v * 10) / 10).toFixed(1)} kg`;
@@ -52,29 +51,6 @@ export async function logWeighIn(existing = null) {
   return entry;
 }
 
-// Google Calendar "new event" page: weekly weigh-in on the chosen day at 08:00, linking to the app.
-function calendarLink(dayIndex) {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 0, 0);
-  const jsDay = (dayIndex + 1) % 7; // Mon=0 → JS 1
-  let add = (jsDay - start.getDay() + 7) % 7;
-  if (add === 0 && now > start) add = 7;
-  start.setDate(start.getDate() + add);
-  const end = new Date(start.getTime() + 10 * 60000);
-  const pad = (n) => String(n).padStart(2, '0');
-  const fmt = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
-  const appUrl = location.origin + location.pathname + '#/body';
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: 'Weigh-in',
-    details: `Weigh yourself before eating or drinking, then log it: ${appUrl}\nEvery 4th week: take a progress photo too.`,
-    dates: `${fmt(start)}/${fmt(end)}`,
-    ctz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-    recur: 'RRULE:FREQ=WEEKLY',
-  });
-  return 'https://calendar.google.com/calendar/render?' + params.toString();
-}
-
 // Draws the Body section into `container`. Returns a cleanup function.
 export async function section(container) {
   let charts = [];
@@ -83,7 +59,7 @@ export async function section(container) {
   async function draw() {
     cleanup();
     charts = [];
-    const [entries, settings, photos] = await Promise.all([getAll('bodyweight'), getSettings(), listPhotos()]);
+    const [entries, photos] = await Promise.all([getAll('bodyweight'), listPhotos()]);
     const points = withTrend(entries);
     const last = points[points.length - 1];
     const nodes = [];
@@ -129,17 +105,6 @@ export async function section(container) {
       el('p', { class: photoDays != null && photoDays >= PHOTO_EVERY_DAYS ? 'nudge small' : 'muted small' },
         lastPhoto ? `${plural(photos.length, 'photo')} · last ${formatDate(lastPhoto.date)}${photoDays >= PHOTO_EVERY_DAYS ? ' · new photo due' : ''}` : 'One photo every 4 weeks, same spot, light and poses.'),
       el('button', { class: 'btn btn-plain btn-block', onclick: () => go('#/photos') }, photos.length ? 'Open photos' : 'Add your first photo')));
-
-    // --- reminder ---
-    const day = chips({
-      label: 'Weigh-in day', options: DAYS.map((d, i) => ({ value: i, label: d })), value: settings.weighInDay ?? 6,
-      onChange: (v) => updateSettings({ weighInDay: v }),
-    });
-    nodes.push(el('section', { class: 'card' },
-      el('h2', {}, 'Weekly reminder'),
-      el('p', { class: 'muted small' }, 'Pick your weigh-in day, then add a repeating 8:00 reminder to Google Calendar (you can change the time there). It links back to this screen.'),
-      day.node,
-      el('button', { class: 'btn btn-plain btn-block reminder-btn', onclick: () => window.open(calendarLink(day.value), '_blank', 'noopener') }, 'Add to Google Calendar')));
 
     // --- list ---
     if (points.length) {
