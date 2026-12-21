@@ -17,7 +17,7 @@ function loadChartJs() {
   return loading;
 }
 
-const COLORS = { accent: '#4ade80', blue: '#60a5fa', amber: '#fbbf24', muted: '#9aa3b5', grid: '#2e3340' };
+const COLORS = { accent: '#ff8a3d', blue: '#60a5fa', amber: '#fde047', muted: '#aa9e94', grid: '#3a3029' };
 export const CHART_COLORS = COLORS;
 
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });

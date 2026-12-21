@@ -1,4 +1,4 @@
-# Gym Tracker — Instructions for Claude
+# Ascent (formerly Gym Tracker) — Instructions for Claude
 
 ## Who I am and how we work
 
@@ -198,4 +198,7 @@ Keep this short and up to date so any new session knows where we are.
     re-import skips known activity ids. Manual runs. Pace chart.
   - 9 Photos: #/photos, compare two dates, ZIP photo backup.
 - v0.9.1: ZIP pickers have no file-type filter (some Android pickers greyed out Strava ZIPs).
-- Current: app v0.9.1, SW cache gym-v0.9.1, schemaVersion 2.
+- v0.10.0: renamed to **Ascent** (training, goals and body progress) with a new icon (rising bars with a
+  heartbeat line cut through) and the "Ember" colours: ground #14100e, accent #ff8a3d. Internal ids
+  (IndexedDB name, backup app ids, gym-* file names, cache prefix) deliberately stay "gym" so old data and backups still work.
+- Current: app v0.10.0, SW cache gym-v0.10.0, schemaVersion 2.
