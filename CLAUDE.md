@@ -30,7 +30,7 @@ A phone-first Progressive Web App (PWA) for Android, installed to my home screen
 | Offline | Service worker caches all app files (cache-first). Bump the cache version on every release so updates arrive. |
 | Hosting | GitHub Pages, served from this repo. Data never leaves the phone. Hosting only serves the app files. |
 | Runs | No live Strava connection (Strava's API reportedly became subscriber-only in Oct 2026). Runs come in by importing Strava's "Download your account" ZIP, parsed on the phone, plus manual entry. |
-| Reminders | A PWA can't reliably schedule its own notifications without a server. Weigh-in reminders are a recurring Google Calendar event linking to the app, plus an in-app nudge. |
+| Reminders | A PWA can't reliably schedule its own notifications without a server, so reminders are in-app nudges only (weigh-in, photo, backup). The earlier Google Calendar link was removed at Tiago's request (v0.11.0). |
 | Language | English UI. |
 
 ## File structure
@@ -46,6 +46,7 @@ js/screens/*.js      (one file per screen)
 js/components/*.js   (shared UI pieces: exercise picker, rest timer, charts)
 js/logic/progression.js
 js/logic/stats.js    (PRs, e1RM, volume)
+js/logic/templates.js   (change rest/increment across templates)
 js/logic/history.js, bodyweight.js, runs.js, photos.js
 js/logic/strava.js   (Strava export ZIP → runs), fit.js (FIT reader), zip.js (ZIP read/write, no library)
 js/vendor/chart.umd.min.js   (Chart.js 4.6.3, loaded only when a chart is shown)
@@ -58,7 +59,7 @@ Keep each file focused and readable. Put a short comment at the top of each file
 ## Data model (IndexedDB object stores)
 
 - `meta`: `{ schemaVersion }`
-- `settings`: `{ key: 'app', defaultRestSec: 90, lastBackupAt, weighInDay (0 = Mon … 6 = Sun), lastPhotoBackupAt }`
+- `settings`: `{ key: 'app', defaultRestSec: 90, lastBackupAt, weighInDay (no longer used, kept in old data), lastPhotoBackupAt, runRecords }`
 - `exercises`: `{ id, name, muscleGroup, equipment ('machine' | 'cable' | 'barbell' | 'dumbbell' | 'bodyweight' | 'other'), notes, defaultIncrementKg, archived }`
 - `templates`: `{ id, name, position, exercises: [ { exerciseId, targetSets, repMin, repMax, incrementKg, restSec } ] }`
 - `sessions`: `{ id, templateId (nullable), templateName (snapshot), startedAt, endedAt, notes, entries: [ { exerciseId, position, sets: [ { weightKg, reps, type: 'working', completedAt } ] } ] }`
@@ -72,8 +73,14 @@ Notes:
 
 Added in schemaVersion 2 (IndexedDB version 2):
 - `bodyweight`: `{ id, date ('YYYY-MM-DD'), weightKg (0.1 kg steps), notes, createdAt }`
-- `runs`: `{ id, source ('strava' | 'manual'), externalId (Strava activity id, nullable), startedAt, name, distanceM, durationSec, bestEfforts: { '1000': sec, '5000': sec, '10000': sec }, effortsFrom ('gps' | 'average'), createdAt }`. `average` = no GPS file, so the run's average pace is used (never overstates speed).
+- `runs`: `{ id, source ('strava' | 'manual'), externalId (Strava activity id, nullable), startedAt, name, distanceM, durationSec, bestEfforts: { '1000': sec, '5000': sec, '10000': sec }, effortsFrom ('gps' | 'average' | 'manual'), createdAt }`. `average` = no GPS file, so the run's average pace is used (never overstates speed).
 - `photos`: `{ id, date, blob (JPEG, longest side 1600 px), mimeType, notes, createdAt }`. Not in the JSON backup and not touched by JSON import; own backup = ZIP with `photos.json` + `photos/*.jpg` (merge only, never overwrites).
+
+Added in schemaVersion 3:
+- `settings.runRecords`: `{ '1000' | '5000' | '10000': { sec, date ('YYYY-MM-DD') } }`, running records typed in by hand. Each means "my best up to that day": it replaces runs up to and including that date, and a faster later run takes over.
+- `runs.effortsFrom` can be `manual` (at least one fastest stretch typed in).
+
+Rest time: each template row has its own `restSec`. Changing the default in Settings also updates rows that were still on the old default; a button there sets all rows.
 
 ## v1 features
 
@@ -97,7 +104,7 @@ Added in schemaVersion 2 (IndexedDB version 2):
 
 ## v1 expansion (agreed 2026-12-16)
 
-- **Body weight log:** log weight (0.1 kg steps) with date. Weekly weigh-in is the routine (same day, morning, before eating). Chart with a smoothed trend line so single readings don't mislead. In-app nudge on the Workout screen when the last weigh-in is over 7 days old; the weekly reminder itself is a Google Calendar event.
+- **Body weight log:** log weight (0.1 kg steps) with date. Weekly weigh-in is the routine (same day, morning, before eating). Chart with a smoothed trend line so single readings don't mislead. In-app nudge on the Workout screen when the last weigh-in is over 7 days old.
 - **Runs:** import the Strava bulk-export ZIP (activities.csv + original GPX/FIT/TCX files), skip runs already imported, and add runs manually. PRs for 1K, 5K and 10K, including the fastest stretch inside a longer run (computed from the GPS track). List of runs, PR list with dates, pace chart.
 - **Progress photos:** every 4 weeks, ideally on a weigh-in morning. Stored on the phone, shown side by side with an earlier photo. Separate photo export/import.
 - Where they live: Progress tab gets sections (Gym / Runs / Body). Logging a weigh-in or a run is reachable from the Workout tab.
@@ -201,4 +208,7 @@ Keep this short and up to date so any new session knows where we are.
 - v0.10.0: renamed to **Ascent** (training, goals and body progress) with a new icon (rising bars with a
   heartbeat line cut through) and the "Ember" colours: ground #14100e, accent #ff8a3d. Internal ids
   (IndexedDB name, backup app ids, gym-* file names, cache prefix) deliberately stay "gym" so old data and backups still work.
-- Current: app v0.10.0, SW cache gym-v0.10.0, schemaVersion 2.
+- v0.11.0 (backlog batch): calendar reminder removed; ⋯ on an exercise during a workout edits its notes, increment
+  and rest; notes shown on the exercise card; default rest reaches existing template exercises; last workout shown on
+  the Workout tab; running records and fastest stretches editable by hand (schemaVersion 3).
+- Current: app v0.11.0, SW cache gym-v0.11.0, schemaVersion 3.

@@ -203,6 +203,7 @@ export async function render(container, [id]) {
     subHeader(isNew ? 'New template' : 'Edit template', leave),
     el('section', { class: 'card' }, field('Name', nameInput)),
     el('h2', { class: 'section-title' }, 'Exercises', countLabel),
+    el('p', { class: 'muted small' }, 'Tap an exercise to change its sets, reps, weight increment and rest time.'),
     rowsBox,
     el('button', { class: 'btn btn-plain btn-block add-row', onclick: addExercises }, '+ Add exercises'),
     errorBox,

@@ -1,10 +1,10 @@
 // screens/workout.js — The Workout tab (the app's home screen).
 // If a workout is in progress: offers Resume (or Discard). Otherwise: tap a template to
 // start it, start an empty workout, or edit templates and exercises. Also: quick buttons to
-// log a weigh-in or a run, with a nudge when a weigh-in or progress photo is due.
+// log a weigh-in or a run, the last workout you did (tap to open it), with a nudge when a weigh-in or progress photo is due.
 
 import { getAll } from '../db.js';
-import { el, toast, choiceDialog, formatDateTime } from '../ui.js';
+import { el, toast, choiceDialog, formatDate, formatDateTime, daysAgo } from '../ui.js';
 import { go } from '../nav.js';
 import { sortTemplates, exerciseNamesPreview } from './templates.js';
 import { getActiveSession, startSession, discardSession, countSets } from '../logic/sessions.js';
@@ -33,8 +33,18 @@ async function bodyAndRuns(rerender) {
     pDays != null && pDays >= PHOTO_EVERY_DAYS ? el('button', { class: 'btn btn-plain btn-block photo-btn', onclick: () => go('#/photos') }, 'Add progress photo') : null);
 }
 
+// "Last workout: Upper A · 18 Dec 2026 (3 days ago)", under the heading. Nothing before the first one.
+function lastWorkoutLine(sessions) {
+  const last = sessions.filter((s) => s.endedAt).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+  if (!last) return null;
+  const d = daysAgo(last.startedAt);
+  const ago = d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`;
+  return el('button', { class: 'last-workout', onclick: () => go('#/history/' + encodeURIComponent(last.id)) },
+    'Last workout: ', el('strong', {}, last.templateName || 'Workout'), ` · ${formatDate(last.startedAt)} (${ago})`);
+}
+
 export async function render(container) {
-  const [templateList, exerciseList, active] = await Promise.all([getAll('templates'), getAll('exercises'), getActiveSession()]);
+  const [templateList, exerciseList, sessionList, active] = await Promise.all([getAll('templates'), getAll('exercises'), getAll('sessions'), getActiveSession()]);
   const exercisesById = new Map(exerciseList.map((e) => [e.id, e]));
   const templates = sortTemplates(templateList);
   const hasExercises = exerciseList.some((e) => !e.archived);
@@ -43,7 +53,7 @@ export async function render(container) {
     el('button', { class: 'btn btn-plain', onclick: () => go('#/templates') }, 'Templates'),
     el('button', { class: 'btn btn-plain', onclick: () => go('#/exercises') }, 'Exercises'));
 
-  container.append(el('header', { class: 'screen-header' }, el('h1', {}, 'Workout')));
+  container.append(el('header', { class: 'screen-header' }, el('h1', {}, 'Workout'), lastWorkoutLine(sessionList)));
 
   // ----- workout in progress -----
   if (active) {
