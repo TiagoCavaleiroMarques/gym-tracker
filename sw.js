@@ -1,7 +1,7 @@
 // sw.js — Service worker: caches every app file so Ascent works fully offline.
 // Cache-first. IMPORTANT: bump CACHE_VERSION on every release so phones get the update.
 
-const CACHE_VERSION = 'gym-v0.11.0';
+const CACHE_VERSION = 'gym-v0.11.1';
 
 const APP_FILES = [
   './',
@@ -45,9 +45,9 @@ const APP_FILES = [
   './js/screens/body.js',
   './js/screens/runs.js',
   './js/screens/photos.js',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-512.png',
+  './icons/ascent-192.png',
+  './icons/ascent-512.png',
+  './icons/ascent-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
