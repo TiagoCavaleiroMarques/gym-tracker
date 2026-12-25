@@ -211,6 +211,7 @@ Keep this short and up to date so any new session knows where we are.
 - v0.11.0 (backlog batch): calendar reminder removed; ⋯ on an exercise during a workout edits its notes, increment
   and rest; notes shown on the exercise card; default rest reaches existing template exercises; last workout shown on
   the Workout tab; running records and fastest stretches editable by hand (schemaVersion 3).
-- v0.11.1: icon files renamed to icons/ascent-*.png. Chrome only fetches a new icon for an installed app when the
-  manifest's icon addresses change, so any future logo change must also use new file names.
+- v0.11.1: icon files renamed to icons/ascent-*.png. That didn't update the logo on the installed app (Chrome on
+  Android seems to skip big icon changes without asking). Reinstalling from Chrome did, with data intact (2026-12-25).
+  For a future logo change: back up (JSON + photos), uninstall, reinstall from Chrome, never clear Chrome's site data.
 - Current: app v0.11.1, SW cache gym-v0.11.1, schemaVersion 3.
